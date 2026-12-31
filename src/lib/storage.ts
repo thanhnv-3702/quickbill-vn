@@ -81,26 +81,9 @@ export function createSampleInvoice(shop: ShopProfile = DEFAULT_SHOP_PROFILE): I
   };
 }
 
-export const DEFAULT_PRODUCTS: SavedProduct[] = [
-  { id: 'p1', name: 'Thiết kế Logo & Nhận diện cơ bản', unit: 'Gói', unitPrice: 1500000, sku: 'TK-01' },
-  { id: 'p2', name: 'Dịch vụ bảo trì / vệ sinh máy lạnh', unit: 'Máy', unitPrice: 200000, sku: 'DV-02' },
-  { id: 'p3', name: 'Áo thun Cotton 250gsm cao cấp', unit: 'Cái', unitPrice: 249000, sku: 'SP-03' },
-];
+export const DEFAULT_PRODUCTS: SavedProduct[] = [];
 
-export const DEFAULT_CUSTOMERS: SavedCustomer[] = [
-  {
-    id: 'c1',
-    name: 'Chị Trần Thu Hà',
-    phone: '0912 888 999',
-    address: '45 Lê Lợi, Quận 1, TP. HCM',
-  },
-  {
-    id: 'c2',
-    name: 'Anh Lê Hoàng Nam',
-    phone: '0987 654 321',
-    address: '210 Cầu Giấy, Hà Nội',
-  },
-];
+export const DEFAULT_CUSTOMERS: SavedCustomer[] = [];
 
 function safeRead<T>(key: string, fallback: T): T {
   try {

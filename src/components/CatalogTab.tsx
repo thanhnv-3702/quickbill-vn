@@ -19,6 +19,7 @@ export interface CatalogTabProps {
   products: SavedProduct[];
   customers: SavedCustomer[];
   isPro: boolean;
+  initialSection?: 'products' | 'customers';
   onSaveProducts: (next: SavedProduct[]) => void;
   onSaveCustomers: (next: SavedCustomer[]) => void;
   onOpenUpgrade: (reason?: string) => void;
@@ -30,11 +31,12 @@ export function CatalogTab({
   products,
   customers,
   isPro,
+  initialSection = 'products',
   onSaveProducts,
   onSaveCustomers,
   onOpenUpgrade,
 }: CatalogTabProps) {
-  const [activeSection, setActiveSection] = useState<CatalogSection>('products');
+  const [activeSection, setActiveSection] = useState<CatalogSection>(initialSection);
   const [searchQuery, setSearchQuery] = useState('');
 
   // Product form state

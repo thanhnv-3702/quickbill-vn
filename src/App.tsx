@@ -5,6 +5,7 @@ import {
   Crown,
   Download,
   Eye,
+  FileDown,
   FilePlus2,
   FileText,
   History,
@@ -24,6 +25,7 @@ import { UpgradeModal } from './components/UpgradeModal';
 import { OWNER_CONFIG } from './config/owner';
 import {
   copyInvoiceImageToClipboard,
+  downloadInvoicePdf,
   downloadInvoicePng,
   shareInvoicePng,
 } from './lib/exportInvoice';
@@ -44,6 +46,7 @@ import {
 } from './lib/storage';
 import type {
   ActiveLicense,
+  InvoiceItem,
   InvoiceRecord,
   PaymentStatus,
   SavedCustomer,
@@ -68,6 +71,7 @@ function nextInvoiceCode(existing: InvoiceRecord[]): string {
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('editor');
+  const [catalogSection, setCatalogSection] = useState<'products' | 'customers'>('products');
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
 
   const [shop, setShop] = useState<ShopProfile>(() => loadShopProfile());
@@ -310,9 +314,84 @@ export const App: React.FC = () => {
     }
   };
 
-  const handlePrintPdf = async () => {
+  const handleDownloadPdf = async () => {
+    setBusyExport(true);
+    try {
+      const el = await ensurePreviewReady();
+      if (!el) return;
+      const isReceipt = isPro && currentInvoice.template === 'receipt';
+      await downloadInvoicePdf(el, `${currentInvoice.code || 'hoadon'}.pdf`, isReceipt);
+      showToast('Đã xuất file PDF thành công!');
+    } catch {
+      showToast('Không thể xuất file PDF, vui lòng thử lại.');
+    } finally {
+      setBusyExport(false);
+    }
+  };
+
+  const handlePrintDirect = async () => {
     await ensurePreviewReady();
     window.print();
+  };
+
+  const handleOpenCatalog = (section: 'products' | 'customers') => {
+    setCatalogSection(section);
+    setActiveTab('catalog');
+  };
+
+  const handleQuickSaveProduct = (item: InvoiceItem) => {
+    const trimmed = item.name.trim();
+    if (!trimmed) return;
+    if (!isPro && products.length >= OWNER_CONFIG.freeLimits.maxSavedProducts) {
+      openUpgrade(
+        `Bản miễn phí cho phép lưu tối đa ${OWNER_CONFIG.freeLimits.maxSavedProducts} sản phẩm vào Danh mục. Nâng cấp Pro để lưu không giới hạn!`,
+      );
+      return;
+    }
+    const already = products.some(
+      (p) => p.name.trim().toLowerCase() === trimmed.toLowerCase() && p.unitPrice === item.unitPrice,
+    );
+    if (already) {
+      showToast(`"${trimmed}" đã có sẵn trong Danh mục`);
+      return;
+    }
+    const next: SavedProduct = {
+      id: `prod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      unit: item.unit || 'Cái',
+      unitPrice: item.unitPrice,
+    };
+    handleSaveProducts([next, ...products]);
+    showToast(`Đã lưu "${trimmed}" vào Danh mục sản phẩm`);
+  };
+
+  const handleQuickSaveCustomer = () => {
+    const trimmed = currentInvoice.customer.name.trim();
+    if (!trimmed) return;
+    if (!isPro && customers.length >= OWNER_CONFIG.freeLimits.maxSavedCustomers) {
+      openUpgrade(
+        `Bản miễn phí cho phép lưu tối đa ${OWNER_CONFIG.freeLimits.maxSavedCustomers} khách hàng vào Danh bạ. Nâng cấp Pro để lưu không giới hạn!`,
+      );
+      return;
+    }
+    const already = customers.some(
+      (c) =>
+        c.name.trim().toLowerCase() === trimmed.toLowerCase() &&
+        c.phone.trim() === currentInvoice.customer.phone.trim(),
+    );
+    if (already) {
+      showToast(`Khách "${trimmed}" đã có sẵn trong Danh bạ`);
+      return;
+    }
+    const next: SavedCustomer = {
+      id: `cust_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed,
+      phone: currentInvoice.customer.phone.trim(),
+      address: currentInvoice.customer.address.trim(),
+      taxCode: currentInvoice.customer.taxCode?.trim() || undefined,
+    };
+    handleSaveCustomers([next, ...customers]);
+    showToast(`Đã lưu khách "${trimmed}" vào Danh bạ`);
   };
 
   const handleActivateLicense = (lic: ActiveLicense) => {
@@ -426,7 +505,7 @@ export const App: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
+      <main className="print-reset-layout mx-auto max-w-7xl px-4 pt-5 sm:px-6">
         {activeTab === 'editor' && (
           <div>
             {/* Sample shop reminder banner so users don't accidentally send the demo bank account */}
@@ -576,11 +655,20 @@ export const App: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={handlePrintPdf}
+                  disabled={busyExport}
+                  onClick={handleDownloadPdf}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  <FileDown className="h-4 w-4" />
+                  Tải PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintDirect}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Printer className="h-4 w-4" />
-                  In / PDF
+                  In
                 </button>
               </div>
             </div>
@@ -610,7 +698,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Split Editor + Live Preview */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <div className="print-reset-layout grid grid-cols-1 gap-6 lg:grid-cols-12">
               <div className={`no-print lg:col-span-5 ${mobilePane === 'preview' ? 'hidden lg:block' : ''}`}>
                 <InvoiceEditor
                   invoice={currentInvoice}
@@ -619,11 +707,14 @@ export const App: React.FC = () => {
                   customers={customers}
                   onChange={setCurrentInvoice}
                   onOpenUpgrade={openUpgrade}
+                  onOpenCatalog={handleOpenCatalog}
+                  onQuickSaveProduct={handleQuickSaveProduct}
+                  onQuickSaveCustomer={handleQuickSaveCustomer}
                 />
               </div>
 
-              <div className={`lg:col-span-7 ${mobilePane === 'edit' ? 'hidden lg:block' : ''}`}>
-                <div className="lg:sticky lg:top-24">
+              <div className={`print-reset-layout lg:col-span-7 ${mobilePane === 'edit' ? 'hidden lg:block' : ''}`}>
+                <div className="print-reset-layout lg:sticky lg:top-24">
                   <InvoicePreview
                     invoice={currentInvoice}
                     shop={shop}
@@ -650,9 +741,11 @@ export const App: React.FC = () => {
 
         {activeTab === 'catalog' && (
           <CatalogTab
+            key={catalogSection}
             products={products}
             customers={customers}
             isPro={isPro}
+            initialSection={catalogSection}
             onSaveProducts={handleSaveProducts}
             onSaveCustomers={handleSaveCustomers}
             onOpenUpgrade={openUpgrade}

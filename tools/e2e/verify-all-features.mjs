@@ -86,11 +86,13 @@ try {
   });
 
   // 1. Clean Boot & Assets
-  await testStep('1. Boot production build cleanly (0 errors, 0 404s)', async () => {
+  await testStep('1. Boot production build cleanly (0 errors, 0 404s, empty catalog)', async () => {
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     await page.waitForSelector('text=QuickBill VN');
     await page.waitForSelector('text=HÓA ĐƠN BÁN LẺ');
     await page.waitForSelector('text=Bạn đang dùng thông tin cửa hàng & STK mẫu');
+    await page.waitForSelector('text=Danh mục đang trống — Tạo sản phẩm');
+    await page.waitForSelector('text=Quản lý danh bạ');
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
     assert.equal(failedRequests.length, 0, `Failed requests: ${failedRequests.join('; ')}`);
@@ -130,9 +132,18 @@ try {
     await page.waitForSelector('text=209.000 đ'); // 2*45k + 49k + 2*35k = 209,000
   });
 
-  // 4. Live Editor math (add item, VAT, discount %, deposit)
-  await testStep('4. Live Editor add item + VAT + deposit calculations', async () => {
+  // 4. Live Editor math + Quick Save to Catalog + MST + Due Date
+  await testStep('4. Live Editor add item, quick-save to Catalog, MST, and live math', async () => {
     await page.getByRole('button', { name: 'Shop Online' }).click();
+    await page.locator('input[placeholder="031xxxxxxx"]').fill('0312345678');
+    await page.waitForSelector('text=MST: 0312345678');
+
+    // Quick-save customer and first item directly from Editor into Catalog
+    await page.getByRole('button', { name: 'Lưu khách này' }).click();
+    await page.waitForSelector('select[aria-label="Chọn khách hàng đã lưu"]');
+    await page.locator('button[title*="Lưu món này vào Danh mục"]').first().click();
+    await page.waitForSelector('select[aria-label="Thêm nhanh từ danh mục sản phẩm"]');
+
     await page.getByRole('button', { name: 'Thêm dòng sản phẩm / dịch vụ' }).click();
     const itemInputs = page.locator('input[placeholder="Tên sản phẩm / hạng mục công việc"]');
     assert.equal(await itemInputs.count(), 3, 'Should have 3 line items');
@@ -185,13 +196,13 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Mở sửa' }).count(), 1);
   });
 
-  // 6. Catalog Tab & Free Limits
-  await testStep('6. Catalog Tab enforces 5-item Free limit for Products & Customers', async () => {
+  // 6. Catalog Tab & Free Limits (starts with only the 1 product & 1 customer user saved in Step 4!)
+  await testStep('6. Catalog Tab shows only user-saved items & enforces 5-item Free limit', async () => {
     await page.locator('nav button', { hasText: 'Danh mục' }).click();
-    await page.waitForSelector('text=3/5 miễn phí');
+    await page.waitForSelector('text=1/5 miễn phí');
 
-    // Add 2 more products to hit 5/5
-    for (let i = 1; i <= 2; i++) {
+    // Add 4 more products to hit 5/5
+    for (let i = 1; i <= 4; i++) {
       await page.locator('input[placeholder*="Thiết kế banner"]').fill(`Sản phẩm test ${i}`);
       await page.locator('input[placeholder="250000"]').fill('150000');
       await page.getByRole('button', { name: 'Thêm sản phẩm' }).click();
@@ -203,12 +214,12 @@ try {
     await page.waitForSelector('text=Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn');
     await page.getByLabel('Đóng hộp thoại').click();
 
-    // Test Customers sub-tab
+    // Test Customers sub-tab (only the 1 customer quick-saved in Step 4)
     await page.getByRole('button', { name: /Khách hàng/ }).first().click();
-    await page.waitForSelector('text=2/5 miễn phí');
+    await page.waitForSelector('text=1/5 miễn phí');
     await page.locator('input[placeholder*="Chị Nguyễn Lan Anh"]').fill('Anh Khách Test');
     await page.getByRole('button', { name: 'Thêm khách hàng' }).click();
-    await page.waitForSelector('text=3/5 miễn phí');
+    await page.waitForSelector('text=2/5 miễn phí');
   });
 
   // 7. Shop Settings, no toast spam, bank update, JSON backup
@@ -303,8 +314,8 @@ try {
     await page.getByRole('button', { name: 'Hiện đại' }).click();
   });
 
-  // 11. REAL PNG Export download verification (tests html-to-image + Tailwind v4 in Chrome!)
-  await testStep('11. Real PNG export downloads valid, non-empty high-res PNG image', async () => {
+  // 11. REAL PNG Export + REAL PDF Export + @media print verification
+  await testStep('11. Real PNG export, real PDF download (%PDF-), and @media print CSS', async () => {
     const [pngDownload] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Tải PNG' }).click(),
@@ -314,12 +325,32 @@ try {
     await pngDownload.saveAs(savedPngPath);
     const buf = fs.readFileSync(savedPngPath);
     assert.ok(buf.length > 15000, `Exported PNG is suspiciously small (${buf.length} bytes)`);
-    // Verify PNG magic bytes: 89 50 4E 47
     assert.equal(buf[0], 0x89);
     assert.equal(buf[1], 0x50);
     assert.equal(buf[2], 0x4e);
     assert.equal(buf[3], 0x47);
-    console.log(`   ↳ Exported PNG verified: ${buf.length} bytes -> ${savedPngPath}`);
+    console.log(`   ↳ Exported PNG verified: ${buf.length} bytes`);
+
+    // Real PDF download (A4)
+    const [pdfDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Tải PDF' }).click(),
+    ]);
+    assert.ok(pdfDownload.suggestedFilename().endsWith('.pdf'), 'Must download a .pdf file');
+    const savedPdfPath = path.join(SCRATCH_DIR, 'exported-invoice.pdf');
+    await pdfDownload.saveAs(savedPdfPath);
+    const pdfBuf = fs.readFileSync(savedPdfPath);
+    assert.ok(pdfBuf.length > 20000, `Exported PDF is suspiciously small (${pdfBuf.length} bytes)`);
+    assert.equal(pdfBuf.subarray(0, 5).toString('ascii'), '%PDF-', 'Exported file must have valid %PDF- header');
+    console.log(`   ↳ Exported A4 PDF verified: ${pdfBuf.length} bytes -> ${savedPdfPath}`);
+
+    // Test browser @media print output via Chromium page.pdf()
+    const printPdfPath = path.join(SCRATCH_DIR, 'browser-print-output.pdf');
+    await page.pdf({ path: printPdfPath, format: 'A4', printBackground: true });
+    const printBuf = fs.readFileSync(printPdfPath);
+    assert.ok(printBuf.length > 15000, `Print CSS PDF is too small (${printBuf.length} bytes)`);
+    assert.equal(printBuf.subarray(0, 5).toString('ascii'), '%PDF-');
+    console.log(`   ↳ Browser @media print PDF verified: ${printBuf.length} bytes -> ${printPdfPath}`);
   });
 
   // 12. Pro CSV export & unlimited Catalog
