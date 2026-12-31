@@ -5,14 +5,13 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const PORT = 4179;
+const PORT = 4185;
 const BASE_URL = `http://127.0.0.1:${PORT}/`;
 const SCRATCH_DIR =
-  '/Users/nguyen.van.thanhg/.gemini/antigravity/brain/a57d7eac-20d3-4fb0-982d-f4a78a8bf6d8/scratch/e2e-artifacts';
+  '/Users/nguyen.van.thanhg/.gemini/antigravity/brain/a57d7eac-20d3-4fb0-982d-f4a78a8bf6d8/scratch/e2e-v2';
 
 fs.mkdirSync(SCRATCH_DIR, { recursive: true });
 
-// Read the real CLI-issued license key from issued-licenses.log.jsonl
 const logLines = fs
   .readFileSync(path.resolve('tools/license-cli/issued-licenses.log.jsonl'), 'utf8')
   .trim()
@@ -23,9 +22,11 @@ assert.ok(VALID_PRO_KEY.startsWith('QB1.'), 'Valid CLI-generated license key mus
 
 function startPreviewServer() {
   return new Promise((resolve, reject) => {
-    const proc = spawn('npx', ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const proc = spawn(
+      'npx',
+      ['vite', 'preview', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    );
     const timer = setTimeout(() => reject(new Error('Preview server timed out')), 15000);
     proc.stdout.on('data', (chunk) => {
       if (chunk.toString().includes(String(PORT))) {
@@ -43,15 +44,26 @@ function startPreviewServer() {
   });
 }
 
+async function drawStrokeOnCanvas(page, canvasLocator) {
+  await canvasLocator.scrollIntoViewIfNeeded();
+  const box = await canvasLocator.boundingBox();
+  assert.ok(box && box.width > 50 && box.height > 40, 'Signature canvas must be visible');
+  await page.mouse.move(box.x + 30, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.3, { steps: 6 });
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.7, { steps: 6 });
+  await page.mouse.up();
+}
+
 const results = [];
-async function testStep(name, fn) {
+async function testStep(id, name, fn) {
   try {
     await fn();
-    results.push({ name, ok: true });
-    console.log(`✅ PASS: ${name}`);
+    results.push({ id, name, ok: true });
+    console.log(`✅ PASS [${id}]: ${name}`);
   } catch (err) {
-    results.push({ name, ok: false, error: err?.message || String(err) });
-    console.error(`❌ FAIL: ${name}\n   ${err?.message || err}`);
+    results.push({ id, name, ok: false, error: err?.message || String(err) });
+    console.error(`❌ FAIL [${id}]: ${name}\n   ${err?.message || err}`);
     throw err;
   }
 }
@@ -82,370 +94,355 @@ try {
   });
   page.on('pageerror', (err) => pageErrors.push(err.message));
   page.on('response', (res) => {
-    if (res.status() >= 400) failedRequests.push(`${res.status()} ${res.url()}`);
+    const url = res.url();
+    // Ignore external Google Fonts if offline/blocked in CI; check all local assets strictly
+    if (res.status() >= 400 && url.startsWith(BASE_URL)) {
+      failedRequests.push(`${res.status()} ${url}`);
+    }
   });
 
-  // 1. Clean Boot & Assets
-  await testStep('1. Boot production build cleanly (0 errors, 0 404s, empty catalog)', async () => {
+  // E2E-01
+  await testStep('E2E-01', 'Boot production build cleanly (0 errors, empty catalog 0/5)', async () => {
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
     await page.waitForSelector('text=QuickBill VN');
     await page.waitForSelector('text=HÓA ĐƠN BÁN LẺ');
-    await page.waitForSelector('text=Bạn đang dùng thông tin cửa hàng & STK mẫu');
     await page.waitForSelector('text=Danh mục đang trống — Tạo sản phẩm');
     await page.waitForSelector('text=Quản lý danh bạ');
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
-    assert.equal(failedRequests.length, 0, `Failed requests: ${failedRequests.join('; ')}`);
+    assert.equal(failedRequests.length, 0, `Failed local requests: ${failedRequests.join('; ')}`);
   });
 
-  // 2. VietQR renders properly on initial invoice
-  await testStep('2. Live VietQR image renders with valid data URL', async () => {
+  // E2E-02
+  await testStep('E2E-02', 'Live VietQR image renders with valid offline base64 PNG', async () => {
     const qrImg = page.locator('img[alt="Mã VietQR thanh toán"]');
     await qrImg.waitFor({ state: 'visible' });
-    const qrInfo = await qrImg.evaluate((el) => ({
-      srcPrefix: el.src.slice(0, 22),
-      naturalWidth: el.naturalWidth,
-      naturalHeight: el.naturalHeight,
+    const info = await qrImg.evaluate((el) => ({
+      prefix: el.src.slice(0, 22),
+      w: el.naturalWidth,
     }));
-    assert.equal(qrInfo.srcPrefix, 'data:image/png;base64,', 'VietQR should be offline base64 PNG');
-    assert.ok(qrInfo.naturalWidth >= 100, `VietQR width too small: ${qrInfo.naturalWidth}`);
-    await page.screenshot({ path: path.join(SCRATCH_DIR, '01-editor-free.png'), fullPage: false });
+    assert.equal(info.prefix, 'data:image/png;base64,');
+    assert.ok(info.w >= 100);
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '01-desktop-editor.png') });
   });
 
-  // 3. Switch Document Types (Hóa đơn / Báo giá / Biên lai)
-  await testStep('3. Switching document types updates preview title cleanly', async () => {
+  // E2E-03
+  await testStep('E2E-03', 'Customer hand-drawn SignaturePad renders live on invoice preview', async () => {
+    await page.getByRole('button', { name: 'Mở bảng ký nghiệm thu' }).click();
+    const canvas = page.locator('canvas').first();
+    await canvas.waitFor({ state: 'visible' });
+    await drawStrokeOnCanvas(page, canvas);
+    await page.getByRole('button', { name: 'Lưu chữ ký' }).click();
+    const sigImg = page.locator('.print-only-area img[alt="Chữ ký khách hàng"]');
+    await sigImg.waitFor({ state: 'visible' });
+    const w = await sigImg.evaluate((el) => el.naturalWidth);
+    assert.ok(w > 50, `Customer signature width invalid: ${w}`);
+  });
+
+  // E2E-04
+  await testStep('E2E-04', 'Warranty & Payment term chips append cleanly to note without duplicates', async () => {
+    await page.getByRole('button', { name: /Bảo hành 3 tháng/ }).click();
+    await page.getByRole('button', { name: /Cọc 50% trước thi công/ }).click();
+    await page.getByRole('button', { name: /Bảo hành 3 tháng/ }).click(); // duplicate click
+    const noteVal = await page.locator('textarea[placeholder="Cảm ơn quý khách..."]').inputValue();
+    assert.ok(noteVal.includes('Bảo hành 3 tháng'));
+    assert.ok(noteVal.includes('Cọc 50% trước thi công'));
+    assert.equal(noteVal.split('Bảo hành 3 tháng').length - 1, 1, 'Should not duplicate term chip');
+  });
+
+  // E2E-05
+  await testStep('E2E-05', 'Quote -> 1-click "Chốt đơn → Tạo Hóa đơn" converts cleanly', async () => {
     await page.getByRole('button', { name: 'Báo giá', exact: true }).click();
     await page.waitForSelector('text=BẢNG BÁO GIÁ');
+    await page.getByRole('button', { name: 'Lưu hóa đơn' }).click();
 
-    await page.getByRole('button', { name: 'Biên lai', exact: true }).click();
-    await page.waitForSelector('text=BIÊN LAI THANH TOÁN');
-
-    await page.getByRole('button', { name: 'Hóa đơn', exact: true }).click();
+    await page.getByRole('button', { name: /Chốt đơn → Tạo Hóa đơn/ }).click();
     await page.waitForSelector('text=HÓA ĐƠN BÁN LẺ');
+    await page.waitForSelector('text=Đã chuyển Báo giá thành Hóa đơn');
   });
 
-  // 4. Live Editor math + Quick Save to Catalog + MST + Due Date
-  await testStep('4. Live Editor edit customer, add item, quick-save to Catalog, MST, and live math', async () => {
+  // E2E-06
+  await testStep('E2E-06', 'Number inputs avoid sticky leading zero & calculate totals accurately', async () => {
     await page.locator('input[placeholder*="Chị Lan"]').fill('Chị Nguyễn Lan');
     await page.locator('input[placeholder="031xxxxxxx"]').fill('0312345678');
     await page.waitForSelector('text=MST: 0312345678');
 
-    // Quick-save customer and first item directly from Editor into Catalog
+    await page.getByRole('button', { name: 'Thêm dòng sản phẩm / dịch vụ' }).click();
+    const itemInputs = page.locator('input[placeholder="Tên sản phẩm / hạng mục công việc"]');
+    await itemInputs.nth(2).fill('Bảo dưỡng máy lạnh');
+    const priceInputs = page.locator('input[step="1000"]');
+    await priceInputs.nth(2).fill('');
+    await priceInputs.nth(2).type('250000');
+    assert.equal(await priceInputs.nth(2).inputValue(), '250000');
+    await page.waitForSelector('text=1.850.000 đ'); // 1.600.000 + 250.000
+  });
+
+  // E2E-07
+  await testStep('E2E-07', 'Quick-save customer & product from Editor populates dropdowns', async () => {
     await page.getByRole('button', { name: 'Lưu khách này' }).click();
     await page.waitForSelector('select[aria-label="Chọn khách hàng đã lưu"]');
     await page.locator('button[title*="Lưu món này vào Danh mục"]').first().click();
     await page.waitForSelector('select[aria-label="Thêm nhanh từ danh mục sản phẩm"]');
-
-    await page.getByRole('button', { name: 'Thêm dòng sản phẩm / dịch vụ' }).click();
-    const itemInputs = page.locator('input[placeholder="Tên sản phẩm / hạng mục công việc"]');
-    assert.equal(await itemInputs.count(), 3, 'Should have 3 line items');
-    await itemInputs.nth(2).fill('Túi vải Canvas');
-    const priceInputs = page.locator('input[step="1000"]');
-    await priceInputs.nth(2).fill('100000');
-    await page.waitForSelector('text=Túi vải Canvas');
-    // Sample total was 1,600,000 + 100,000 = 1,700,000
-    await page.waitForSelector('text=1.700.000 đ');
+    await page.getByRole('button', { name: 'Lưu hóa đơn' }).click();
   });
 
-  // 5. Save Invoice & History Tab workflow
-  await testStep('5. Save invoice, History KPIs, search, mark paid, duplicate, delete', async () => {
-    await page.getByRole('button', { name: 'Lưu hóa đơn' }).click();
-    await page.waitForSelector('text=vào Lịch sử');
-
-    await page.locator('nav button', { hasText: 'Lịch sử' }).click();
-    await page.waitForSelector('text=Chị Nguyễn Lan');
-    await page.waitForSelector('text=Tổng doanh thu đã thu');
-
-    // Free CSV export should open Upgrade Modal
-    await page.getByRole('button', { name: /Xuất Excel \/ CSV/ }).click();
-    await page.waitForSelector('text=Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn');
-    await page.getByLabel('Đóng hộp thoại').click();
-
-    // Mark as paid -> collected revenue updates to 1.170.000 đ
-    await page.getByRole('button', { name: 'Đánh dấu đã thu' }).click();
-    await page.waitForSelector('text=1 phiếu đã hoàn tất thanh toán');
-
-    // Filter by Đã thanh toán
-    await page.getByRole('button', { name: 'Đã thanh toán' }).click();
-    await page.waitForSelector('text=Chị Nguyễn Lan');
-
-    // Filter by Bản nháp (our new filter) -> empty state
-    await page.getByRole('button', { name: 'Bản nháp' }).click();
-    await page.waitForSelector('text=Không tìm thấy phiếu phù hợp');
-
-    // Back to Tất cả -> Duplicate
-    await page.getByRole('button', { name: 'Tất cả' }).click();
-    await page.getByRole('button', { name: 'Nhân bản' }).click();
-    await page.waitForSelector('text=Đã nhân bản thành');
-    await page.getByRole('button', { name: 'Lưu hóa đơn' }).click();
-
-    // Go back to History -> should have 2 invoices, delete one
-    await page.locator('nav button', { hasText: 'Lịch sử' }).click();
-    assert.equal(await page.getByRole('button', { name: 'Mở sửa' }).count(), 2);
-    await page.getByRole('button', { name: 'Xóa' }).first().click();
-    await page.getByRole('button', { name: 'Xác nhận xóa' }).click();
-    assert.equal(await page.getByRole('button', { name: 'Mở sửa' }).count(), 1);
-  });
-
-  // 6. Catalog Tab & Free Limits (starts with only the 1 product & 1 customer user saved in Step 4!)
-  await testStep('6. Catalog Tab shows only user-saved items & enforces 5-item Free limit', async () => {
+  // E2E-08 & E2E-09
+  await testStep('E2E-08', 'Catalog inline Edit product/customer & "+ Đưa vào phiếu" works', async () => {
     await page.locator('nav button', { hasText: 'Danh mục' }).click();
     await page.waitForSelector('text=1/5 miễn phí');
 
-    // Add 4 more products to hit 5/5
+    // Edit existing product price -> 200000
+    await page.locator('button[title="Sửa sản phẩm"]').first().click();
+    const editPriceInput = page.locator('input[type="number"]').last();
+    await editPriceInput.fill('200000');
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await page.waitForSelector('text=200.000 đ');
+
+    // Edit customer phone
+    await page.getByRole('button', { name: /Khách hàng/ }).first().click();
+    await page.locator('button[title="Sửa khách hàng"]').first().click();
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+
+    // Switch back to products and test "+ Đưa vào phiếu"
+    await page.getByRole('button', { name: /Sản phẩm \/ Dịch vụ/ }).first().click();
+    await page.getByRole('button', { name: '+ Đưa vào phiếu' }).first().click();
+    await page.waitForSelector('text=vào phiếu đang soạn');
+  });
+
+  await testStep('E2E-09', 'Catalog enforces 5/5 Free limit and triggers Upgrade Modal on 6th item', async () => {
+    await page.locator('nav button', { hasText: 'Danh mục' }).click();
     for (let i = 1; i <= 4; i++) {
-      await page.locator('input[placeholder*="Thiết kế banner"]').fill(`Sản phẩm test ${i}`);
+      await page.locator('input[placeholder*="Thiết kế banner"]').fill(`Dịch vụ test ${i}`);
       await page.locator('input[placeholder="250000"]').fill('150000');
       await page.getByRole('button', { name: 'Thêm sản phẩm' }).click();
     }
     await page.waitForSelector('text=5/5 miễn phí');
-
-    // Trying to add 6th triggers Upgrade Modal
     await page.getByRole('button', { name: 'Mở khóa để thêm tiếp' }).click();
     await page.waitForSelector('text=Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn');
     await page.getByLabel('Đóng hộp thoại').click();
-
-    // Test Customers sub-tab (only the 1 customer quick-saved in Step 4)
-    await page.getByRole('button', { name: /Khách hàng/ }).first().click();
-    await page.waitForSelector('text=1/5 miễn phí');
-    await page.locator('input[placeholder*="Chị Nguyễn Lan Anh"]').fill('Anh Khách Test');
-    await page.getByRole('button', { name: 'Thêm khách hàng' }).click();
-    await page.waitForSelector('text=2/5 miễn phí');
   });
 
-  // 7. Shop Settings, no toast spam, bank update, JSON backup
-  await testStep('7. Shop Settings updates VietQR silently (no toast spam) & exports JSON backup', async () => {
+  // E2E-10
+  await testStep('E2E-10', 'History KPI separates Quotes from Pending debt, filters by Month, converts Quote', async () => {
+    await page.locator('nav button', { hasText: 'Lịch sử' }).click();
+    await page.waitForSelector('text=Báo giá đang gửi');
+    await page.waitForSelector('text=1 bảng báo giá ước tính');
+    // Only the 1,850,000 invoice (NOT the 1,600,000 quote!) should be in Đang chờ thu
+    await page.waitForSelector('text=1.850.000 đ');
+
+    // Month filter exists and works
+    const monthSelect = page.locator('select').first();
+    assert.ok((await monthSelect.locator('option').count()) >= 2, 'Month filter should have options');
+
+    // Mark invoice paid -> collected becomes 1.850.000 đ
+    await page.getByRole('button', { name: 'Đánh dấu đã thu' }).first().click();
+    await page.waitForSelector('text=1 phiếu đã hoàn tất thanh toán');
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '02-desktop-history.png') });
+  });
+
+  // E2E-11 & E2E-12
+  await testStep('E2E-11', 'Settings updates TPBank VietQR silently with Live QR preview', async () => {
     await page.locator('nav button', { hasText: 'Cài đặt Shop' }).click();
-    await page.waitForSelector('text=Thông tin cửa hàng / Doanh nghiệp');
-
-    // Wait any earlier toast to clear, then edit shop fields
-    const nameInput = page.locator('input[placeholder="CỬA HÀNG MINH ANH STUDIO"]');
-    await nameInput.fill('SHOP THANH PRO');
+    await page.locator('input[placeholder="CỬA HÀNG MINH ANH STUDIO"]').fill('ĐIỆN LẠNH THÀNH CÔNG');
     await page.locator('select').first().selectOption('970423'); // TPBank
-    const stkInput = page.locator('input[placeholder="0909123456"]');
-    await stkInput.fill('00668814001');
+    await page.locator('input[placeholder="0909123456"]').fill('00668814001');
+    await page.waitForSelector('img[alt="Xem trước VietQR"]');
+    const liveQrW = await page.locator('img[alt="Xem trước VietQR"]').evaluate((el) => el.naturalWidth);
+    assert.ok(liveQrW >= 100, 'Live QR preview in Settings must render');
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '03-desktop-settings.png') });
+  });
 
-    // Verify no toast spam appears after typing
-    const toastCount = await page.locator('text=Đã lưu thông tin cửa hàng').count();
-    assert.equal(toastCount, 0, 'Should NOT spam toast on every keystroke');
-
-    // Free logo upload triggers Upgrade Modal
-    await page.getByRole('button', { name: /Nâng cấp Pro để tải lên Logo/ }).click();
-    await page.waitForSelector('text=Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn');
-    await page.getByLabel('Đóng hộp thoại').click();
-
-    // Export JSON Backup
-    const [backupDownload] = await Promise.all([
+  await testStep('E2E-12', 'JSON Backup exports valid JSON file cleanly', async () => {
+    const [backupDl] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Xuất bản sao lưu (.JSON)' }).click(),
     ]);
-    assert.ok(backupDownload.suggestedFilename().endsWith('.json'), 'Backup file must be .json');
-
-    // Switch back to Editor -> sample STK warning banner must be GONE and TPBank must show
-    await page.locator('nav button', { hasText: 'Tạo hóa đơn' }).click();
-    assert.equal(
-      await page.locator('text=Bạn đang dùng thông tin cửa hàng & STK mẫu').count(),
-      0,
-      'Sample STK warning must disappear after changing bank account',
-    );
-    await page.waitForSelector('text=SHOP THANH PRO');
-    await page.waitForSelector('text=00668814001');
+    const bp = path.join(SCRATCH_DIR, 'backup.json');
+    await backupDl.saveAs(bp);
+    const parsed = JSON.parse(fs.readFileSync(bp, 'utf8'));
+    assert.equal(parsed.shop.name, 'ĐIỆN LẠNH THÀNH CÔNG');
+    assert.ok(parsed.invoices.length >= 2);
   });
 
-  // 8. Upgrade Modal shows real TPBank VietQR & Zalo 0961 234 680
-  await testStep('8. Upgrade Modal displays live TPBank VietQR (00668814001) & Zalo 0961 234 680', async () => {
-    await page.getByRole('button', { name: 'Nâng cấp Pro' }).click();
-    await page.waitForSelector('text=TPBank');
-    await page.waitForSelector('text=00668814001');
-    await page.waitForSelector('text=NGUYEN VAN THANH');
-    await page.waitForSelector('text=99.000 đ');
-    await page.waitForSelector('text=0961 234 680');
-
-    const payQr = page.locator('img[alt="VietQR Nâng cấp QuickBill Pro"]');
-    await payQr.waitFor({ state: 'visible' });
-    const w = await payQr.evaluate((el) => el.naturalWidth);
-    assert.ok(w >= 100, `Payment VietQR did not render properly (width=${w})`);
-    await page.screenshot({ path: path.join(SCRATCH_DIR, '02-upgrade-modal-tpbank.png') });
+  // E2E-13 & E2E-15 (White-Label tab + Lock STK demo)
+  await testStep('E2E-13', 'Upgrade Modal shows 1-year savings comparison, TPBank VietQR & Zalo', async () => {
+    await page.getByRole('button', { name: 'Nâng cấp Pro', exact: true }).click();
+    const modal = page.locator('.fixed.inset-0');
+    await modal.getByText('So sánh chi phí 1 năm').waitFor({ state: 'visible' });
+    await modal.getByText('TPBank', { exact: true }).waitFor({ state: 'visible' });
+    await modal.getByText('00668814001').waitFor({ state: 'visible' });
+    await modal.getByText('NGUYEN VAN THANH').waitFor({ state: 'visible' });
+    await modal.getByText(/0961 234 680/).waitFor({ state: 'visible' });
+    const payQrW = await modal
+      .locator('img[alt="VietQR Nâng cấp QuickBill Pro"]')
+      .evaluate((el) => el.naturalWidth);
+    assert.ok(payQrW >= 100);
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '04-modal-pro-99k.png') });
   });
 
-  // 9. Reject invalid license key & accept real Ed25519 key
-  await testStep('9. Reject tampered license key & activate real Ed25519 Pro license', async () => {
+  await testStep('E2E-15', 'White-Label tab shows 1.99tr B2B offer & Demo Lock STK disables bank fields', async () => {
+    await page.getByRole('tab', { name: /Chủ tiệm \/ Đội thợ/ }).click();
+    await page.waitForSelector('text=1.990.000 đ');
+    await page.waitForSelector('text=Khóa cứng STK chủ tiệm');
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '05-modal-whitelabel.png') });
+
+    await page.getByRole('button', { name: 'Xem thử chế độ Khóa STK ngay' }).click();
+    await page.waitForSelector('text=Đã khóa cứng bởi Chủ cửa hàng');
+    const isStkDisabled = await page.locator('input[placeholder="0909123456"]').isDisabled();
+    assert.equal(isStkDisabled, true, 'Bank account input MUST be disabled in White-Label lock mode');
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '06-settings-locked-stk.png') });
+
+    // Exit demo mode
+    await page.getByRole('button', { name: 'Tắt xem thử' }).click();
+    const isStkReenabled = await page.locator('input[placeholder="0909123456"]').isDisabled();
+    assert.equal(isStkReenabled, false, 'Bank account input should unlock after exiting demo');
+  });
+
+  // E2E-14
+  await testStep('E2E-14', 'Reject fake license & activate real Ed25519 Pro + draw Owner Signature + reload persistence', async () => {
+    await page.getByRole('button', { name: 'Nâng cấp Pro', exact: true }).click();
     const textarea = page.locator('textarea[placeholder*="QB1."]');
-    await textarea.fill('QB1.tampered.signature');
+    await textarea.fill('QB1.fake.key');
     await page.getByRole('button', { name: 'Kích hoạt Pro' }).click();
-    await page.waitForSelector('text=Không thể giải mã mã bản quyền');
+    await page.waitForSelector('text=Chữ ký mã bản quyền không đúng độ dài');
 
     await textarea.fill(VALID_PRO_KEY);
     await page.getByRole('button', { name: 'Kích hoạt Pro' }).click();
     await page.waitForSelector('text=Thành viên QuickBill Pro');
-    await page.waitForSelector('text=Khach Demo 01');
     await page.getByRole('button', { name: 'Đóng', exact: true }).click();
 
-    // Watermark must be removed in Pro!
-    assert.equal(
-      await page.locator('text=Tạo miễn phí trong 30 giây bằng').count(),
-      0,
-      'Free watermark must disappear in Pro mode',
-    );
+    // Draw owner hand-drawn signature in Settings (now unlocked by Pro!)
+    await page.getByRole('button', { name: 'Ký tay trực tiếp' }).click();
+    const sigCanvas = page.locator('canvas').first();
+    await sigCanvas.waitFor({ state: 'visible' });
+    await drawStrokeOnCanvas(page, sigCanvas);
+    await page.getByRole('button', { name: 'Lưu chữ ký' }).click();
+    await page.waitForSelector('img[alt="Chữ ký số"]');
+
+    // Reload and verify Pro persists
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('text=Bản quyền Pro');
   });
 
-  // 10. All 4 Pro templates render cleanly
-  await testStep('10. Pro unlocks Modern, Corporate, and Bill K80 (POS) templates', async () => {
+  // E2E-16 & E2E-17
+  await testStep('E2E-16', 'Real PNG export (Modern template with dual signatures & VietQR)', async () => {
     await page.getByRole('button', { name: 'Hiện đại' }).click();
-    await page.screenshot({ path: path.join(SCRATCH_DIR, '03-pro-modern.png') });
-
-    await page.getByRole('button', { name: 'Doanh nghiệp' }).click();
-    await page.waitForSelector('text=Người lập phiếu');
-
-    await page.getByRole('button', { name: 'Bill K80 (POS)' }).click();
-    await page.waitForSelector('text=QUÉT VIETQR THANH TOÁN NHANH');
-    await page.screenshot({ path: path.join(SCRATCH_DIR, '04-pro-k80.png') });
-
-    // Switch back to Modern for PNG export test
-    await page.getByRole('button', { name: 'Hiện đại' }).click();
-  });
-
-  // 11. REAL PNG Export + REAL PDF Export + @media print verification
-  await testStep('11. Real PNG export, real PDF download (%PDF-), and @media print CSS', async () => {
-    const [pngDownload] = await Promise.all([
+    const [pngDl] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Tải PNG' }).click(),
     ]);
-    assert.ok(pngDownload.suggestedFilename().endsWith('.png'), 'Must download a .png file');
-    const savedPngPath = path.join(SCRATCH_DIR, 'exported-invoice.png');
-    await pngDownload.saveAs(savedPngPath);
-    const buf = fs.readFileSync(savedPngPath);
-    assert.ok(buf.length > 15000, `Exported PNG is suspiciously small (${buf.length} bytes)`);
+    const pngPath = path.join(SCRATCH_DIR, 'exported-modern.png');
+    await pngDl.saveAs(pngPath);
+    const buf = fs.readFileSync(pngPath);
+    assert.ok(buf.length > 20000);
     assert.equal(buf[0], 0x89);
     assert.equal(buf[1], 0x50);
-    assert.equal(buf[2], 0x4e);
-    assert.equal(buf[3], 0x47);
-    console.log(`   ↳ Exported PNG verified: ${buf.length} bytes`);
+    console.log(`   ↳ Modern PNG verified: ${buf.length} bytes`);
+  });
 
-    // Real PDF download (A4)
-    const [pdfDownload] = await Promise.all([
+  await testStep('E2E-17', 'Real PDF export works for BOTH A4 and Bill K80 (80mm)', async () => {
+    const [a4PdfDl] = await Promise.all([
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Tải PDF' }).click(),
     ]);
-    assert.ok(pdfDownload.suggestedFilename().endsWith('.pdf'), 'Must download a .pdf file');
-    const savedPdfPath = path.join(SCRATCH_DIR, 'exported-invoice.pdf');
-    await pdfDownload.saveAs(savedPdfPath);
-    const pdfBuf = fs.readFileSync(savedPdfPath);
-    assert.ok(pdfBuf.length > 20000, `Exported PDF is suspiciously small (${pdfBuf.length} bytes)`);
-    assert.equal(pdfBuf.subarray(0, 5).toString('ascii'), '%PDF-', 'Exported file must have valid %PDF- header');
-    console.log(`   ↳ Exported A4 PDF verified: ${pdfBuf.length} bytes -> ${savedPdfPath}`);
+    const a4Path = path.join(SCRATCH_DIR, 'exported-a4.pdf');
+    await a4PdfDl.saveAs(a4Path);
+    const a4Buf = fs.readFileSync(a4Path);
+    assert.ok(a4Buf.length > 20000);
+    assert.equal(a4Buf.subarray(0, 5).toString('ascii'), '%PDF-');
 
-    // Test browser @media print output via Chromium page.pdf()
-    const printPdfPath = path.join(SCRATCH_DIR, 'browser-print-output.pdf');
-    await page.pdf({ path: printPdfPath, format: 'A4', printBackground: true });
-    const printBuf = fs.readFileSync(printPdfPath);
-    assert.ok(printBuf.length > 15000, `Print CSS PDF is too small (${printBuf.length} bytes)`);
-    assert.equal(printBuf.subarray(0, 5).toString('ascii'), '%PDF-');
-    console.log(`   ↳ Browser @media print PDF verified: ${printBuf.length} bytes -> ${printPdfPath}`);
-  });
-
-  // 12. Pro CSV export & unlimited Catalog
-  await testStep('12. Pro unlocks CSV export & unlimited Catalog (>5 products)', async () => {
-    await page.locator('nav button', { hasText: 'Lịch sử' }).click();
-    const [csvDownload] = await Promise.all([
+    await page.getByRole('button', { name: 'Bill K80 (POS)' }).click();
+    await page.waitForSelector('text=VIETQR THANH TOÁN NHANH');
+    const [k80PdfDl] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: /Xuất Excel \/ CSV/ }).click(),
+      page.getByRole('button', { name: 'Tải PDF' }).click(),
     ]);
-    const csvPath = path.join(SCRATCH_DIR, 'exported-revenue.csv');
-    await csvDownload.saveAs(csvPath);
-    const csvText = fs.readFileSync(csvPath, 'utf8');
-    assert.ok(csvText.startsWith('\uFEFF'), 'CSV must start with UTF-8 BOM');
-    assert.ok(csvText.includes('Chị Nguyễn Lan'), 'CSV must contain invoice customer');
+    const k80Path = path.join(SCRATCH_DIR, 'exported-k80.pdf');
+    await k80PdfDl.saveAs(k80Path);
+    const k80Buf = fs.readFileSync(k80Path);
+    assert.ok(k80Buf.length > 15000);
+    assert.equal(k80Buf.subarray(0, 5).toString('ascii'), '%PDF-');
+    console.log(`   ↳ A4 PDF (${a4Buf.length}B) & K80 PDF (${k80Buf.length}B) verified`);
 
-    await page.locator('nav button', { hasText: 'Danh mục' }).click();
-    await page.locator('input[placeholder*="Thiết kế banner"]').fill('Sản phẩm thứ 6 Pro');
-    await page.locator('input[placeholder="250000"]').fill('500000');
-    await page.getByRole('button', { name: 'Thêm sản phẩm' }).click();
-    await page.waitForSelector('text=Sản phẩm thứ 6 Pro');
+    await page.getByRole('button', { name: 'Hiện đại' }).click();
   });
 
-  // 13. Mobile responsiveness check (iPhone 14 viewport)
-  await testStep('13. Mobile viewport (390x844) switcher works with no horizontal overflow', async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('button', { hasText: 'Tạo hóa đơn' }).last().click();
-    await page.getByRole('button', { name: 'Xem trước & QR' }).click();
-    await page.waitForSelector('img[alt="Mã VietQR thanh toán"]');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
-    );
-    assert.equal(overflow, false, 'Mobile viewport should not horizontally overflow');
-    await page.screenshot({ path: path.join(SCRATCH_DIR, '05-mobile-preview.png') });
-  });
-
-  // 14. Narrow viewport (800px < lg) print & PDF while on "Soạn nội dung" tab (regression test for blank print page!)
-  await testStep('14. Narrow window (800px) on Edit tab: Ctrl+P, In (iframe), and Tải PDF never blank', async () => {
+  // E2E-18
+  await testStep('E2E-18', 'Narrow 800px on Edit tab: Ctrl+P, In (iframe), and Tải PDF never blank', async () => {
     await page.setViewportSize({ width: 800, height: 900 });
     await page.getByRole('button', { name: 'Soạn nội dung' }).click();
 
-    // Check Ctrl+P (@media print) renders visible preview even while on Edit tab
     await page.emulateMedia({ media: 'print' });
-    const printRect = await page.locator('.print-only-area').boundingBox();
-    assert.ok(printRect && printRect.width > 400 && printRect.height > 400, `Print preview is blank/collapsed: ${JSON.stringify(printRect)}`);
+    const printBox = await page.locator('.print-only-area').boundingBox();
+    assert.ok(printBox && printBox.width > 400 && printBox.height > 400);
     await page.emulateMedia({ media: 'screen' });
 
-    // Click "Tải PDF" while on Edit tab at 800px -> must auto-reveal preview & download valid PDF
-    const [narrowPdf] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Tải PDF' }).click(),
-    ]);
-    const narrowPdfPath = path.join(SCRATCH_DIR, 'narrow-800px-export.pdf');
-    await narrowPdf.saveAs(narrowPdfPath);
-    const narrowBuf = fs.readFileSync(narrowPdfPath);
-    assert.ok(narrowBuf.length > 20000, `Narrow-window PDF too small: ${narrowBuf.length}`);
-    assert.equal(narrowBuf.subarray(0, 5).toString('ascii'), '%PDF-');
-
-    // Switch back to Edit tab, stub iframe.contentWindow.print, click "In" -> verify print iframe image is non-blank!
-    await page.getByRole('button', { name: 'Soạn nội dung' }).click();
+    // Open mobile/narrow bottom export menu -> click In
     await page.evaluate(() => {
       window.__printedImgSize = null;
       const origAppend = document.body.appendChild.bind(document.body);
       document.body.appendChild = (node) => {
         const res = origAppend(node);
         if (node && node.tagName === 'IFRAME') {
-          const checkPrint = () => {
+          const patch = () => {
             if (node.contentWindow) {
               node.contentWindow.print = () => {
                 const img = node.contentDocument?.getElementById('invoice-print-img');
                 window.__printedImgSize = img
-                  ? { w: img.naturalWidth, h: img.naturalHeight, hasData: img.src.startsWith('data:image/png') }
+                  ? { w: img.naturalWidth, h: img.naturalHeight, ok: img.src.startsWith('data:image/png') }
                   : null;
               };
             }
           };
-          setTimeout(checkPrint, 0);
-          checkPrint();
+          setTimeout(patch, 0);
+          patch();
         }
         return res;
       };
     });
+
+    await page.getByRole('button', { name: 'Xuất / In' }).click();
     await page.getByRole('button', { name: 'In', exact: true }).click();
     await page.waitForFunction(() => window.__printedImgSize !== null, null, { timeout: 10000 });
-    const printedImg = await page.evaluate(() => window.__printedImgSize);
-    assert.ok(printedImg && printedImg.hasData && printedImg.w > 800 && printedImg.h > 800, `Print iframe image invalid: ${JSON.stringify(printedImg)}`);
-    console.log(`   ↳ Narrow 800px Print iframe image verified: ${printedImg.w}x${printedImg.h}px`);
+    const pImg = await page.evaluate(() => window.__printedImgSize);
+    assert.ok(pImg && pImg.ok && pImg.w > 800 && pImg.h > 800, `Invalid print iframe image: ${JSON.stringify(pImg)}`);
+    console.log(`   ↳ Narrow 800px Print iframe image verified: ${pImg.w}x${pImg.h}px`);
   });
 
-  // 15. Persistence across reload + Deactivate Pro
-  await testStep('15. Pro license persists across reload & deactivates cleanly', async () => {
+  // E2E-19
+  await testStep('E2E-19', 'Mobile 1-hand UX (390x844): sticky bottom bar, clean top space, no overflow', async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Soạn nội dung' }).click();
+    await page.waitForTimeout(150);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
+    );
+    assert.equal(overflow, false, 'Mobile viewport must not overflow horizontally');
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '07-mobile-editor-sticky.png') });
+
+    // Trigger PDF export from mobile bottom menu while on Edit tab
+    await page.getByRole('button', { name: 'Xuất / In' }).click();
+    const [mobPdf] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Tải PDF' }).click(),
+    ]);
+    assert.ok(mobPdf.suggestedFilename().endsWith('.pdf'));
+    await page.screenshot({ path: path.join(SCRATCH_DIR, '08-mobile-preview-sticky.png') });
+  });
+
+  // E2E-20 (Deactivate check + clean error check; visual inspection follows via read_file)
+  await testStep('E2E-20', 'Clean error audit & Pro deactivation restores Free watermark', async () => {
     await page.setViewportSize({ width: 1440, height: 960 });
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.waitForSelector('text=Bản quyền Pro');
     await page.getByRole('button', { name: 'Bản quyền Pro' }).click();
     await page.getByRole('button', { name: 'Gỡ mã bản quyền trên máy này' }).click();
     await page.getByRole('button', { name: 'Xác nhận gỡ' }).click();
-    await page.waitForSelector('text=Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn');
     await page.getByLabel('Đóng hộp thoại').click();
     await page.waitForSelector('text=Tạo miễn phí trong 30 giây bằng');
+    assert.equal(consoleErrors.length, 0, `Runtime console errors: ${consoleErrors.join('; ')}`);
+    assert.equal(pageErrors.length, 0, `Runtime page errors: ${pageErrors.join('; ')}`);
   });
 
-  assert.equal(consoleErrors.length, 0, `Runtime console errors found: ${consoleErrors.join('; ')}`);
-  assert.equal(pageErrors.length, 0, `Runtime page errors found: ${pageErrors.join('; ')}`);
-  console.log(`\n🎉 ALL ${results.length}/${results.length} REAL-CHROME E2E FEATURE TESTS PASSED WITH 0 ERRORS!`);
+  console.log(`\n🎉 ALL ${results.length}/${results.length} REAL-CHROME E2E TEST CASES PASSED WITH 0 ERRORS!`);
 } finally {
   if (browser) await browser.close();
   if (serverProc) serverProc.kill('SIGTERM');

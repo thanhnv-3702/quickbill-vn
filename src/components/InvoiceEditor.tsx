@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   BookmarkPlus,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Crown,
   ExternalLink,
   PackagePlus,
+  PenTool,
   Plus,
   QrCode,
   Sparkles,
@@ -20,6 +24,7 @@ import type {
   SavedProduct,
 } from '../types/invoice';
 import { formatVnd } from '../lib/money';
+import { SignaturePad } from './SignaturePad';
 
 interface InvoiceEditorProps {
   invoice: InvoiceRecord;
@@ -31,6 +36,7 @@ interface InvoiceEditorProps {
   onOpenCatalog: (section: 'products' | 'customers') => void;
   onQuickSaveProduct: (item: InvoiceItem) => void;
   onQuickSaveCustomer: () => void;
+  onConvertQuoteToInvoice?: () => void;
 }
 
 const TEMPLATES: Array<{ id: InvoiceTemplateId; label: string; pro: boolean }> = [
@@ -39,6 +45,13 @@ const TEMPLATES: Array<{ id: InvoiceTemplateId; label: string; pro: boolean }> =
   { id: 'corporate', label: 'Doanh nghiệp', pro: true },
   { id: 'receipt', label: 'Bill K80 (POS)', pro: true },
 ];
+
+const QUICK_NOTE_CHIPS = [
+  'Bảo hành 3 tháng',
+  'Bảo hành 6 tháng',
+  'Cọc 50% trước thi công',
+  'Thanh toán ngay sau nghiệm thu',
+] as const;
 
 export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   invoice,
@@ -50,7 +63,10 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   onOpenCatalog,
   onQuickSaveProduct,
   onQuickSaveCustomer,
+  onConvertQuoteToInvoice,
 }) => {
+  const [showSignPad, setShowSignPad] = useState(false);
+
   const updateField = <K extends keyof InvoiceRecord>(key: K, value: InvoiceRecord[K]) => {
     onChange({
       ...invoice,
@@ -121,6 +137,13 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     updateField('template', tpl.id);
   };
 
+  const appendQuickNote = (chip: string) => {
+    const current = invoice.note.trim();
+    if (current.toLowerCase().includes(chip.toLowerCase())) return;
+    const separator = current ? (/[.;!\n]$/.test(current) ? ' ' : '. ') : '';
+    updateField('note', `${current}${separator}${chip}`);
+  };
+
   return (
     <div className="space-y-5">
       {/* Document Type & Template */}
@@ -162,9 +185,22 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           ))}
         </div>
 
+        {invoice.docType === 'quote' && onConvertQuoteToInvoice && (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2">
+            <span className="text-xs font-medium text-emerald-900">Khách đã đồng ý báo giá?</span>
+            <button
+              type="button"
+              onClick={onConvertQuoteToInvoice}
+              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700"
+            >
+              Chốt đơn → Tạo Hóa đơn
+            </button>
+          </div>
+        )}
+
         <div className="mt-3">
           <label className="mb-1.5 block text-xs font-medium text-slate-500">Mẫu thiết kế</label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2">
             {TEMPLATES.map((tpl) => {
               const active = (isPro ? invoice.template : 'classic') === tpl.id;
               return (
@@ -172,14 +208,14 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                   key={tpl.id}
                   type="button"
                   onClick={() => selectTemplate(tpl)}
-                  className={`relative flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                  className={`relative flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition ${
                     active
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-2xs'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   <span>{tpl.label}</span>
-                  {tpl.pro && !isPro && <Crown className="h-3 w-3 text-amber-500" />}
+                  {tpl.pro && !isPro && <Crown className="h-3 w-3 shrink-0 text-amber-500" />}
                 </button>
               );
             })}
@@ -187,7 +223,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-xs font-medium text-slate-600">Mã phiếu</label>
             <input
               type="text"
@@ -201,15 +237,15 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                   updatedAt: new Date().toISOString(),
                 });
               }}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              className="w-full min-w-0 rounded-xl border border-slate-200 px-2.5 py-2 text-xs sm:text-sm font-semibold focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-xs font-medium text-slate-600">Trạng thái</label>
             <select
               value={invoice.status}
               onChange={(e) => updateField('status', e.target.value as PaymentStatus)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 text-xs font-medium focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-2 py-2.5 text-xs font-medium focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
             >
               <option value="unpaid">Chưa thanh toán</option>
               <option value="partial">Đã đặt cọc</option>
@@ -217,16 +253,16 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
               <option value="draft">Bản nháp</option>
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-xs font-medium text-slate-600">Ngày lập</label>
             <input
               type="date"
               value={invoice.issueDate}
               onChange={(e) => updateField('issueDate', e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              className="w-full min-w-0 rounded-xl border border-slate-200 px-2 py-2 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className="mb-1 block text-xs font-medium text-slate-600">
               {invoice.docType === 'quote' ? 'Hiệu lực đến' : 'Hạn thanh toán'}
             </label>
@@ -234,7 +270,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
               type="date"
               value={invoice.dueDate}
               onChange={(e) => updateField('dueDate', e.target.value)}
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              className="w-full min-w-0 rounded-xl border border-slate-200 px-2 py-2 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
             />
           </div>
         </div>
@@ -246,8 +282,8 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           <h3 className="text-sm font-bold text-slate-900">2. Thông tin khách hàng</h3>
           <div className="flex flex-wrap items-center gap-1.5">
             {customers.length > 0 ? (
-              <div className="flex items-center gap-1">
-                <UserPlus className="h-3.5 w-3.5 text-slate-400" />
+              <div className="flex max-w-full min-w-0 items-center gap-1">
+                <UserPlus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 <select
                   aria-label="Chọn khách hàng đã lưu"
                   value=""
@@ -263,7 +299,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                       });
                     }
                   }}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none"
+                  className="max-w-[190px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none sm:max-w-[230px]"
                 >
                   <option value="">+ Chọn từ Danh bạ ({customers.length})</option>
                   {customers.map((c) => (
@@ -346,15 +382,15 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-900">3. Danh sách sản phẩm / dịch vụ</h3>
           {products.length > 0 ? (
-            <div className="flex items-center gap-1.5">
-              <PackagePlus className="h-3.5 w-3.5 text-slate-400" />
+            <div className="flex max-w-full min-w-0 items-center gap-1.5">
+              <PackagePlus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
               <select
                 aria-label="Thêm nhanh từ danh mục sản phẩm"
                 value=""
                 onChange={(e) => {
                   if (e.target.value) addProductFromCatalog(e.target.value);
                 }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none"
+                className="max-w-[210px] truncate rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none sm:max-w-[250px]"
               >
                 <option value="">+ Chọn từ Danh mục ({products.length})</option>
                 {products.map((p) => (
@@ -573,6 +609,26 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             placeholder="Cảm ơn quý khách..."
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {QUICK_NOTE_CHIPS.map((chip) => {
+              const included = invoice.note.toLowerCase().includes(chip.toLowerCase());
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => appendQuickNote(chip)}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                    included
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-700'
+                  }`}
+                >
+                  {included ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
+                  <span>{chip}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {!isPro && (
@@ -588,6 +644,73 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             >
               Lên Pro
             </button>
+          </div>
+        )}
+      </section>
+
+      {/* Customer Hand-Drawn Acceptance Signature (Available in both Free & Pro) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-slate-900">5. Khách hàng ký nghiệm thu trực tiếp</h3>
+            {invoice.customerSignatureDataUrl && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                <Check className="h-2.5 w-2.5" />
+                Đã ký
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSignPad((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+          >
+            <PenTool className="h-3.5 w-3.5 text-emerald-600" />
+            <span>{showSignPad ? 'Đóng bảng ký' : 'Mở bảng ký nghiệm thu'}</span>
+            {showSignPad ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        {invoice.customerSignatureDataUrl && (
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3 py-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-12 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1">
+                <img
+                  src={invoice.customerSignatureDataUrl}
+                  alt="Chữ ký khách hàng"
+                  className="max-h-full max-w-full object-contain"
+                />
+              </div>
+              <div className="min-w-0 text-xs">
+                <div className="font-semibold text-slate-800">Chữ ký nghiệm thu đã lưu</div>
+                <div className="truncate text-[11px] text-slate-500">
+                  Hiển thị trực tiếp trên hóa đơn, PDF &amp; Bill K80
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => updateField('customerSignatureDataUrl', '')}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Xóa chữ ký</span>
+            </button>
+          </div>
+        )}
+
+        {showSignPad && (
+          <div className="mt-3">
+            <SignaturePad
+              label="Khách hàng ký xác nhận"
+              hint="Đưa điện thoại cho khách ký nghiệm thu trực tiếp bằng ngón tay"
+              initialDataUrl={invoice.customerSignatureDataUrl}
+              onSave={(url) => {
+                updateField('customerSignatureDataUrl', url);
+                setShowSignPad(false);
+              }}
+              onClear={() => updateField('customerSignatureDataUrl', '')}
+            />
           </div>
         )}
       </section>

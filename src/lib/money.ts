@@ -49,6 +49,57 @@ export function calculateInvoiceTotals(
   };
 }
 
+export interface HistoryKpiSummary {
+  /** Tổng tiền thực thu từ các Hóa đơn / Biên lai đã thu hoặc tiền cọc */
+  collected: number;
+  /** Tổng tiền đang chờ thu (CHỈ tính Hóa đơn & Biên lai, KHÔNG tính Báo giá chưa chốt) */
+  pending: number;
+  /** Tổng giá trị các Bảng Báo Giá đang gửi */
+  quoteTotal: number;
+  /** Số lượng Bảng Báo Giá */
+  quoteCount: number;
+  /** Số phiếu đã hoàn tất thanh toán */
+  paidCount: number;
+  /** Tổng số phiếu lưu trong lịch sử */
+  totalCount: number;
+}
+
+export function calculateHistoryKpis(invoices: InvoiceRecord[]): HistoryKpiSummary {
+  let collected = 0;
+  let pending = 0;
+  let quoteTotal = 0;
+  let quoteCount = 0;
+  let paidCount = 0;
+
+  for (const inv of invoices) {
+    const totals = calculateInvoiceTotals(inv);
+
+    if (inv.docType === 'quote') {
+      quoteCount += 1;
+      quoteTotal += totals.grandTotal;
+      continue;
+    }
+
+    if (inv.status === 'paid') {
+      collected += totals.grandTotal;
+      paidCount += 1;
+    } else if (inv.status === 'partial' || inv.status === 'unpaid') {
+      const paidPart = Math.min(totals.grandTotal, totals.paidAmount);
+      collected += paidPart;
+      pending += Math.max(0, totals.grandTotal - paidPart);
+    }
+  }
+
+  return {
+    collected,
+    pending,
+    quoteTotal,
+    quoteCount,
+    paidCount,
+    totalCount: invoices.length,
+  };
+}
+
 export function formatVnd(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
   return `${new Intl.NumberFormat('vi-VN').format(safe)} đ`;

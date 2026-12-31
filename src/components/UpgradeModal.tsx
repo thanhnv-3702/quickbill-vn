@@ -1,13 +1,20 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import {
+  Building2,
   Check,
   CheckCircle2,
   Copy,
   Crown,
+  Eye,
+  EyeOff,
+  Globe,
   KeyRound,
+  ListChecks,
+  Lock,
   MessageCircle,
   ShieldCheck,
   Sparkles,
+  TrendingDown,
   X,
 } from 'lucide-react';
 import { OWNER_CONFIG } from '../config/owner';
@@ -23,7 +30,11 @@ export interface UpgradeModalProps {
   onClose: () => void;
   onActivateLicense: (license: ActiveLicense) => void;
   onDeactivateLicense: () => void;
+  whiteLabelDemoActive?: boolean;
+  onToggleWhiteLabelDemo?: () => void;
 }
+
+type ModalTab = 'pro' | 'whitelabel';
 
 const UPGRADE_MEMO = 'NANG CAP QUICKBILL PRO';
 
@@ -34,6 +45,33 @@ const PRO_FEATURES: { label: string; free: string; pro: string }[] = [
   { label: 'Danh mục Sản phẩm & Khách hàng', free: `Tối đa ${OWNER_CONFIG.freeLimits.maxSavedProducts} mục`, pro: 'Không giới hạn' },
   { label: 'Xuất báo cáo doanh thu CSV/Excel', free: 'Khóa', pro: 'Xuất không giới hạn' },
 ];
+
+const WHITE_LABEL_BENEFITS = [
+  {
+    icon: Lock,
+    title: 'Khóa cứng STK chủ tiệm',
+    description:
+      'Nhân viên đi làm ngoài công trình chỉ chọn hạng mục → đưa khách quét QR → tiền về thẳng tài khoản chủ, không sửa được STK.',
+  },
+  {
+    icon: Globe,
+    title: 'Gắn Logo & Tên miền riêng',
+    description:
+      'VD baogia.dienlanhminhtam.vn tạo uy tín tuyệt đối với khách hàng.',
+  },
+  {
+    icon: ListChecks,
+    title: 'Nạp sẵn Bảng giá dịch vụ cố định',
+    description:
+      'Nhân viên mới vào làm chọn 1 chạm, không báo nhầm giá.',
+  },
+  {
+    icon: Crown,
+    title: 'Mở Pro trọn đời cho toàn đội',
+    description:
+      'Xóa hoàn toàn watermark, đầy đủ 4 mẫu (gồm Bill K80) và ký nghiệm thu trực tiếp.',
+  },
+] as const;
 
 const PLAN_LABELS: Record<ProLicensePayload['plan'], string> = {
   lifetime: 'Gói Trọn Đời (Lifetime)',
@@ -48,7 +86,10 @@ export function UpgradeModal({
   onClose,
   onActivateLicense,
   onDeactivateLicense,
+  whiteLabelDemoActive = false,
+  onToggleWhiteLabelDemo,
 }: UpgradeModalProps) {
+  const [activeTab, setActiveTab] = useState<ModalTab>('pro');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [licenseInput, setLicenseInput] = useState('');
@@ -59,6 +100,12 @@ export function UpgradeModal({
   const isPaymentConfigured = Boolean(
     OWNER_CONFIG.payment.bankBin && OWNER_CONFIG.payment.accountNumber,
   );
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab('pro');
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || activeLicense || !isPaymentConfigured) return;
@@ -131,6 +178,12 @@ export function UpgradeModal({
     onActivateLicense(activated);
   };
 
+  const handleDemoToggle = () => {
+    if (!onToggleWhiteLabelDemo) return;
+    onToggleWhiteLabelDemo();
+    onClose();
+  };
+
   const discountPercent = Math.round(
     (1 - OWNER_CONFIG.pricing.lifetimeSale / OWNER_CONFIG.pricing.lifetimeOriginal) * 100,
   );
@@ -153,8 +206,150 @@ export function UpgradeModal({
           <X className="h-5 w-5" />
         </button>
 
-        {activeLicense ? (
-          /* Active Pro Member State */
+        {/* 2-Tab Switcher (Visible in BOTH Free & Pro states) */}
+        <div className="border-b border-slate-100 bg-slate-50/80 px-6 pt-5 pb-4 pr-16 sm:px-8 sm:pr-16">
+          <div
+            role="tablist"
+            aria-label="Chọn gói QuickBill"
+            className="grid grid-cols-1 gap-1.5 rounded-2xl bg-slate-200/70 p-1 sm:grid-cols-2"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'pro'}
+              onClick={() => setActiveTab('pro')}
+              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+                activeTab === 'pro'
+                  ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Crown
+                className={`h-4 w-4 shrink-0 ${
+                  activeTab === 'pro' ? 'text-emerald-600' : 'text-slate-400'
+                }`}
+              />
+              <span>Cá nhân Pro — 99.000đ</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'whitelabel'}
+              onClick={() => setActiveTab('whitelabel')}
+              className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+                activeTab === 'whitelabel'
+                  ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Building2
+                className={`h-4 w-4 shrink-0 ${
+                  activeTab === 'whitelabel' ? 'text-emerald-600' : 'text-slate-400'
+                }`}
+              />
+              <span>Chủ tiệm / Đội thợ (White-Label)</span>
+            </button>
+          </div>
+        </div>
+
+        {activeTab === 'whitelabel' ? (
+          /* Tab 2: White-Label B2B Tab */
+          <div className="p-6 sm:p-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                  <span>Giải pháp chống gian lận cho Chủ tiệm</span>
+                </span>
+                <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight text-slate-900">
+                  Bản Riêng Cho Chủ Tiệm &amp; Đội Thợ (2–10 nhân viên)
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Đóng gói ứng dụng mang thương hiệu riêng, khóa cứng STK nhận tiền về thẳng chủ tiệm.
+                </p>
+              </div>
+
+              <div className="shrink-0 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-left sm:text-right">
+                <div className="text-[11px] font-bold tracking-wide text-emerald-800 uppercase">
+                  Trọn gói setup
+                </div>
+                <div className="mt-0.5 text-2xl font-extrabold text-slate-900">
+                  {formatVnd(OWNER_CONFIG.pricing.whiteLabelPrice)}
+                </div>
+                <div className="text-xs font-semibold text-emerald-700">
+                  Phí hosting 0đ/tháng
+                </div>
+              </div>
+            </div>
+
+            {/* 4 Benefit Cards */}
+            <div className="mt-6 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {WHITE_LABEL_BENEFITS.map((benefit) => {
+                const Icon = benefit.icon;
+                return (
+                  <div
+                    key={benefit.title}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-emerald-200 hover:bg-emerald-50/30"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">{benefit.title}</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                          {benefit.description}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Interactive Demo & Zalo Consultation CTAs */}
+            <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              {onToggleWhiteLabelDemo && (
+                <button
+                  type="button"
+                  onClick={handleDemoToggle}
+                  className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold shadow-xs transition ${
+                    whiteLabelDemoActive
+                      ? 'border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                      : 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+                  }`}
+                >
+                  {whiteLabelDemoActive ? (
+                    <EyeOff className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <Eye className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>
+                    {whiteLabelDemoActive
+                      ? 'Tắt chế độ xem thử Khóa STK'
+                      : 'Xem thử chế độ Khóa STK ngay'}
+                  </span>
+                </button>
+              )}
+
+              {OWNER_CONFIG.payment.zaloUrl && (
+                <a
+                  href={OWNER_CONFIG.payment.zaloUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <span>
+                    Đặt làm bản riêng qua Zalo ({OWNER_CONFIG.payment.zaloPhone})
+                  </span>
+                </a>
+              )}
+            </div>
+          </div>
+        ) : activeLicense ? (
+          /* Tab 1: Active Pro Member State */
           <div className="p-6 sm:p-8">
             <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-600 to-emerald-700 p-6 text-white shadow-sm">
               <div className="flex items-center gap-2 text-emerald-100">
@@ -256,10 +451,10 @@ export function UpgradeModal({
             </div>
           </div>
         ) : (
-          /* Persuasive Upgrade View */
+          /* Tab 1: Persuasive Upgrade View */
           <div className="p-6 sm:p-8">
             {/* Header */}
-            <div className="pr-8">
+            <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/20">
                 <Crown className="h-3.5 w-3.5 text-emerald-600" />
                 <span>{OWNER_CONFIG.appName} Pro</span>
@@ -282,7 +477,7 @@ export function UpgradeModal({
 
             {/* Main 2-column Grid */}
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-              {/* Left Column: Comparison + Pricing */}
+              {/* Left Column: Pricing + 1-Year Cost Comparison + Checklist */}
               <div className="space-y-4 lg:col-span-7">
                 {/* Pricing Highlight Box */}
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
@@ -304,6 +499,30 @@ export function UpgradeModal({
                       {formatVnd(OWNER_CONFIG.pricing.lifetimeOriginal)}
                     </span>
                     <span className="text-xs font-semibold text-emerald-700">/ trọn đời</span>
+                  </div>
+                </div>
+
+                {/* 1-Year Cost Comparison Highlight Bar */}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-slate-600 uppercase">
+                    <TrendingDown className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>So sánh chi phí 1 năm</span>
+                  </div>
+                  <div className="mt-2 space-y-1.5 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-2">
+                      <span className="font-bold text-emerald-900">
+                        QuickBill Pro: 99.000đ
+                      </span>
+                      <span className="font-semibold text-emerald-700">
+                        trả 1 lần trọn đời, 0đ/tháng
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-500">
+                      <span className="font-medium">Phần mềm POS thu phí tháng:</span>
+                      <span className="font-bold text-slate-600 line-through">
+                        1.800.000đ – 3.600.000đ / năm
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -425,7 +644,7 @@ export function UpgradeModal({
                       Cổng thanh toán VietQR đang chờ gắn STK
                     </p>
                     <p className="mt-1 text-[11px] leading-relaxed text-amber-800">
-                      Chủ sở hữu cần điền ngân hàng & số tài khoản nhận tiền thật vào{' '}
+                      Chủ sở hữu cần điền ngân hàng &amp; số tài khoản nhận tiền thật vào{' '}
                       <code className="rounded bg-amber-100 px-1 py-0.5 font-mono">
                         src/config/owner.ts
                       </code>{' '}

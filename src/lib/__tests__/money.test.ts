@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateInvoiceTotals, vndToVietnameseWords } from '../money';
+import { calculateHistoryKpis, calculateInvoiceTotals, vndToVietnameseWords } from '../money';
 import type { InvoiceRecord } from '../../types/invoice';
 
 type InvoiceCalcInput = Pick<
@@ -165,5 +165,77 @@ describe('vndToVietnameseWords', () => {
     expect(vndToVietnameseWords(101)).toBe('Một trăm linh một đồng');
     expect(vndToVietnameseWords(21)).toBe('Hai mươi mốt đồng');
     expect(vndToVietnameseWords(25)).toBe('Hai mươi lăm đồng');
+  });
+});
+
+function makeInvoiceRecord(
+  id: string,
+  unitPrice: number,
+  overrides: Partial<InvoiceRecord> = {},
+): InvoiceRecord {
+  return {
+    id,
+    code: `HD-${id}`,
+    docType: 'invoice',
+    template: 'modern',
+    issueDate: '2026-01-01',
+    dueDate: '2026-01-07',
+    status: 'unpaid',
+    customer: {
+      name: 'Khách hàng mẫu',
+      phone: '0909000000',
+      address: 'TP.HCM',
+    },
+    items: [{ id: `${id}-item`, name: 'Dịch vụ', unit: 'Gói', quantity: 1, unitPrice }],
+    discountType: 'fixed',
+    discountValue: 0,
+    taxPercent: 0,
+    shippingFee: 0,
+    paidAmount: 0,
+    note: '',
+    qrMemo: '',
+    showVietQr: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('calculateHistoryKpis', () => {
+  it('returns all zeros for an empty array', () => {
+    expect(calculateHistoryKpis([])).toEqual({
+      collected: 0,
+      pending: 0,
+      quoteTotal: 0,
+      quoteCount: 0,
+      paidCount: 0,
+      totalCount: 0,
+    });
+  });
+
+  it('accurately aggregates collected, pending, and quote KPIs while excluding quotes and drafts from pending (UT-07)', () => {
+    const invoices: InvoiceRecord[] = [
+      makeInvoiceRecord('1', 1000000, { docType: 'invoice', status: 'paid' }),
+      makeInvoiceRecord('2', 1000000, {
+        docType: 'invoice',
+        status: 'partial',
+        paidAmount: 300000,
+      }),
+      makeInvoiceRecord('3', 500000, { docType: 'invoice', status: 'unpaid' }),
+      makeInvoiceRecord('4', 400000, { docType: 'invoice', status: 'draft' }),
+      makeInvoiceRecord('5', 2500000, { docType: 'quote', status: 'unpaid' }),
+      makeInvoiceRecord('6', 1500000, { docType: 'quote', status: 'draft' }),
+    ];
+
+    const summary = calculateHistoryKpis(invoices);
+
+    expect(summary).toEqual({
+      collected: 1300000,
+      pending: 1200000,
+      quoteTotal: 4000000,
+      quoteCount: 2,
+      paidCount: 1,
+      totalCount: 6,
+    });
   });
 });

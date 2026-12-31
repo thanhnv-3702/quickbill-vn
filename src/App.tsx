@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronUp,
   Copy,
   Crown,
   Download,
@@ -10,11 +11,13 @@ import {
   FileText,
   History,
   Layers,
+  Lock,
   Pencil,
   Printer,
   Save,
   Settings,
   Share2,
+  ShieldCheck,
 } from 'lucide-react';
 import { CatalogTab } from './components/CatalogTab';
 import { HistoryTab } from './components/HistoryTab';
@@ -23,6 +26,7 @@ import { InvoicePreview } from './components/InvoicePreview';
 import { ShopSettingsTab } from './components/ShopSettingsTab';
 import { UpgradeModal } from './components/UpgradeModal';
 import { OWNER_CONFIG } from './config/owner';
+import { applyWhiteLabelShop, getEffectiveWhiteLabel } from './config/whiteLabel';
 import {
   copyInvoiceImageToClipboard,
   downloadInvoicePdf,
@@ -57,9 +61,9 @@ import type {
 
 type ActiveTab = 'editor' | 'history' | 'catalog' | 'settings';
 
-function nextInvoiceCode(existing: InvoiceRecord[]): string {
+function nextInvoiceCode(existing: InvoiceRecord[], prefixWord = 'HD'): string {
   const today = new Date().toISOString().slice(2, 10).replace(/-/g, '');
-  const prefix = `HD-${today}-`;
+  const prefix = `${prefixWord}-${today}-`;
   let maxSeq = 0;
   for (const inv of existing) {
     if (inv.code.startsWith(prefix)) {
@@ -74,10 +78,22 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('editor');
   const [catalogSection, setCatalogSection] = useState<'products' | 'customers'>('products');
   const [mobilePane, setMobilePane] = useState<'edit' | 'preview'>('edit');
+  const [mobileExportOpen, setMobileExportOpen] = useState(false);
+  const [whiteLabelDemo, setWhiteLabelDemo] = useState(false);
 
-  const [shop, setShop] = useState<ShopProfile>(() => loadShopProfile());
+  const whiteLabel = useMemo(() => getEffectiveWhiteLabel(whiteLabelDemo), [whiteLabelDemo]);
+
+  const [rawShop, setRawShop] = useState<ShopProfile>(() => loadShopProfile());
+  const shop = useMemo(() => applyWhiteLabelShop(rawShop, whiteLabel), [rawShop, whiteLabel]);
+
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(() => loadInvoices());
-  const [products, setProducts] = useState<SavedProduct[]>(() => loadProducts());
+  const [products, setProducts] = useState<SavedProduct[]>(() => {
+    const saved = loadProducts();
+    if (saved.length === 0 && whiteLabel.presetProducts?.length) {
+      return whiteLabel.presetProducts;
+    }
+    return saved;
+  });
   const [customers, setCustomers] = useState<SavedCustomer[]>(() => loadCustomers());
 
   const [activeLicense, setActiveLicense] = useState<ActiveLicense | null>(() => {
@@ -102,9 +118,10 @@ export const App: React.FC = () => {
   const toastTimerRef = useRef<number | null>(null);
 
   const isPro = useMemo(() => {
+    if (whiteLabel.forcePro) return true;
     if (!activeLicense) return false;
     return verifyLicenseKey(activeLicense.key).valid;
-  }, [activeLicense]);
+  }, [activeLicense, whiteLabel.forcePro]);
 
   const showToast = (message: string) => {
     setToast(message);
@@ -119,13 +136,18 @@ export const App: React.FC = () => {
   }, []);
 
   const openUpgrade = (reason?: string) => {
+    if (whiteLabel.hideUpgradePrompts) return;
     setUpgradeReason(reason);
     setUpgradeOpen(true);
   };
 
   const handleSaveShop = (next: ShopProfile) => {
-    setShop(next);
-    saveShopProfile(next);
+    const guarded: ShopProfile = {
+      ...next,
+      bank: whiteLabel.lockBankAccount ? shop.bank : next.bank,
+    };
+    setRawShop(guarded);
+    saveShopProfile(guarded);
   };
 
   const handleSaveProducts = (next: SavedProduct[]) => {
@@ -157,7 +179,7 @@ export const App: React.FC = () => {
   const handleCreateNewInvoice = () => {
     const today = new Date().toISOString().slice(0, 10);
     const due = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-    const code = nextInvoiceCode(invoices);
+    const code = nextInvoiceCode(invoices, 'HD');
     const fresh: InvoiceRecord = {
       id: `inv_${Date.now()}`,
       code,
@@ -184,13 +206,39 @@ export const App: React.FC = () => {
       note: shop.defaultNote,
       qrMemo: `TT ${code}`,
       showVietQr: true,
+      customerSignatureDataUrl: undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     setCurrentInvoice(fresh);
     setActiveTab('editor');
     setMobilePane('edit');
+    setMobileExportOpen(false);
     showToast(`Đã tạo phiếu mới ${code}`);
+  };
+
+  const handleConvertQuoteToInvoice = (source: InvoiceRecord = currentInvoice) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const due = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    const code = nextInvoiceCode(invoices, 'HD');
+    const converted: InvoiceRecord = {
+      ...source,
+      id: `inv_${Date.now()}`,
+      code,
+      docType: 'invoice',
+      issueDate: today,
+      dueDate: due,
+      status: 'unpaid',
+      paidAmount: 0,
+      showVietQr: true,
+      qrMemo: `TT ${code}`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setCurrentInvoice(converted);
+    setActiveTab('editor');
+    setMobilePane('edit');
+    showToast(`Đã chuyển Báo giá thành Hóa đơn ${code}`);
   };
 
   const handleOpenInvoice = (inv: InvoiceRecord) => {
@@ -200,7 +248,8 @@ export const App: React.FC = () => {
   };
 
   const handleDuplicateInvoice = (inv: InvoiceRecord) => {
-    const code = nextInvoiceCode(invoices);
+    const prefix = inv.docType === 'quote' ? 'BG' : 'HD';
+    const code = nextInvoiceCode(invoices, prefix);
     const copy: InvoiceRecord = {
       ...inv,
       id: `inv_${Date.now()}`,
@@ -209,6 +258,7 @@ export const App: React.FC = () => {
       status: 'unpaid',
       paidAmount: 0,
       qrMemo: `TT ${code}`,
+      customerSignatureDataUrl: undefined,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -242,7 +292,7 @@ export const App: React.FC = () => {
 
   const handleImportBackup = (jsonText: string) => {
     const restored = importAllDataJson(jsonText);
-    setShop(restored.shop);
+    setRawShop(restored.shop);
     setInvoices(restored.invoices);
     setProducts(restored.products);
     setCustomers(restored.customers);
@@ -263,6 +313,7 @@ export const App: React.FC = () => {
   };
 
   const handleDownloadPng = async () => {
+    setMobileExportOpen(false);
     setBusyExport(true);
     try {
       const el = await ensurePreviewReady();
@@ -277,6 +328,7 @@ export const App: React.FC = () => {
   };
 
   const handleShareZalo = async () => {
+    setMobileExportOpen(false);
     setBusyExport(true);
     try {
       const el = await ensurePreviewReady();
@@ -284,8 +336,8 @@ export const App: React.FC = () => {
       const result = await shareInvoicePng(
         el,
         `${currentInvoice.code || 'hoadon'}.png`,
-        `${OWNER_CONFIG.appName} - ${currentInvoice.code}`,
-        `Gửi hóa đơn ${currentInvoice.code} từ ${shop.name}`,
+        `${whiteLabel.brandName} - ${currentInvoice.code}`,
+        `Gửi phiếu ${currentInvoice.code} từ ${shop.name}`,
       );
       showToast(
         result === 'shared'
@@ -300,6 +352,7 @@ export const App: React.FC = () => {
   };
 
   const handleCopyPng = async () => {
+    setMobileExportOpen(false);
     setBusyExport(true);
     try {
       const el = await ensurePreviewReady();
@@ -319,6 +372,7 @@ export const App: React.FC = () => {
   };
 
   const handleDownloadPdf = async () => {
+    setMobileExportOpen(false);
     setBusyExport(true);
     try {
       const el = await ensurePreviewReady();
@@ -334,12 +388,13 @@ export const App: React.FC = () => {
   };
 
   const handlePrintDirect = async () => {
+    setMobileExportOpen(false);
     setBusyExport(true);
     try {
       const el = await ensurePreviewReady();
       if (!el) return;
       const isReceipt = isPro && currentInvoice.template === 'receipt';
-      await printInvoiceElement(el, `QuickBill - ${currentInvoice.code || 'HoaDon'}`, isReceipt);
+      await printInvoiceElement(el, `${whiteLabel.brandName} - ${currentInvoice.code || 'HoaDon'}`, isReceipt);
     } catch {
       window.print();
     } finally {
@@ -350,6 +405,28 @@ export const App: React.FC = () => {
   const handleOpenCatalog = (section: 'products' | 'customers') => {
     setCatalogSection(section);
     setActiveTab('catalog');
+  };
+
+  const handleAddProductToInvoice = (product: SavedProduct) => {
+    const nextItem: InvoiceItem = {
+      id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: product.name,
+      unit: product.unit,
+      quantity: 1,
+      unitPrice: product.unitPrice,
+    };
+
+    setCurrentInvoice((prev) => {
+      const isSingleBlank =
+        prev.items.length === 1 && prev.items[0].name.trim() === '' && prev.items[0].unitPrice === 0;
+      return {
+        ...prev,
+        items: isSingleBlank ? [nextItem] : [...prev.items, nextItem],
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    setActiveTab('editor');
+    showToast(`Đã đưa "${product.name}" vào phiếu đang soạn`);
   };
 
   const handleQuickSaveProduct = (item: InvoiceItem) => {
@@ -419,8 +496,21 @@ export const App: React.FC = () => {
     showToast('Đã gỡ mã bản quyền khỏi thiết bị này.');
   };
 
+  const handleToggleWhiteLabelDemo = () => {
+    setWhiteLabelDemo((prev) => {
+      const next = !prev;
+      if (next) {
+        setActiveTab('settings');
+        showToast('Đang xem thử chế độ White-Label: STK ngân hàng đã bị khóa cứng!');
+      } else {
+        showToast('Đã tắt chế độ xem thử Khóa STK.');
+      }
+      return next;
+    });
+  };
+
   const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'editor', label: 'Tạo hóa đơn', icon: <FileText className="h-4 w-4" /> },
+    { id: 'editor', label: 'Tạo phiếu', icon: <FileText className="h-4 w-4" /> },
     {
       id: 'history',
       label: 'Lịch sử',
@@ -432,29 +522,67 @@ export const App: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
+    <div className="min-h-screen bg-slate-50 pb-24 lg:pb-16">
+      {/* White-Label Live Demo Bar */}
+      {whiteLabelDemo && (
+        <div className="no-print bg-emerald-700 px-4 py-2 text-xs text-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-medium">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-200" />
+              <span>
+                Đang xem thử <strong>White-Label Khóa STK</strong> — Nhân viên không thể sửa STK
+                ngân hàng trong Cài đặt Shop.
+              </span>
+            </span>
+            <div className="flex items-center gap-2">
+              {activeTab !== 'settings' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="rounded-lg bg-white/15 px-2.5 py-1 font-semibold text-white hover:bg-white/25"
+                >
+                  Xem ô STK bị khóa
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleToggleWhiteLabelDemo}
+                className="rounded-lg bg-white px-2.5 py-1 font-bold text-emerald-800 hover:bg-emerald-50"
+              >
+                Tắt xem thử
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Top Navbar */}
       <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <img src="./icon.svg" alt="QuickBill VN" className="h-9 w-9 rounded-xl shadow-xs" />
-            <div>
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="./icon.svg" alt={whiteLabel.brandName} className="h-9 w-9 shrink-0 rounded-xl shadow-xs" />
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-extrabold tracking-tight text-slate-900">
-                  {OWNER_CONFIG.appName}
+                <span className="truncate text-sm font-extrabold tracking-tight text-slate-900 sm:text-base">
+                  {whiteLabel.brandName}
                 </span>
-                {isPro ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                {whiteLabel.lockBankAccount ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <Lock className="h-2.5 w-2.5" />
+                    KHÓA STK
+                  </span>
+                ) : isPro ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     <Crown className="h-3 w-3" />
                     PRO
                   </span>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                     FREE
                   </span>
                 )}
               </div>
-              <p className="hidden text-[11px] text-slate-500 sm:block">{OWNER_CONFIG.appTagline}</p>
+              <p className="hidden text-[11px] text-slate-500 sm:block">{whiteLabel.brandTagline}</p>
             </div>
           </div>
 
@@ -482,25 +610,27 @@ export const App: React.FC = () => {
             ))}
           </nav>
 
-          {/* Pro CTA */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => openUpgrade()}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold shadow-xs transition ${
-                isPro
-                  ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                  : 'bg-slate-900 text-white hover:bg-slate-800'
-              }`}
-            >
-              <Crown className={`h-3.5 w-3.5 ${isPro ? 'text-emerald-600' : 'text-amber-400'}`} />
-              <span>{isPro ? 'Bản quyền Pro' : 'Nâng cấp Pro'}</span>
-            </button>
-          </div>
+          {/* Pro / White-Label CTA */}
+          {!whiteLabel.hideUpgradePrompts && (
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openUpgrade()}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold shadow-xs transition sm:px-3.5 ${
+                  isPro
+                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                    : 'bg-slate-900 text-white hover:bg-slate-800'
+                }`}
+              >
+                <Crown className={`h-3.5 w-3.5 ${isPro ? 'text-emerald-600' : 'text-amber-400'}`} />
+                <span>{isPro ? 'Bản quyền Pro' : 'Nâng cấp Pro'}</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Mobile Bottom-ish Tab Strip inside Header */}
-        <div className="flex items-center justify-around border-t border-slate-100 bg-white px-2 py-1.5 md:hidden">
+        {/* Mobile Tab Strip */}
+        <div className="flex items-center justify-around border-t border-slate-100 bg-white px-2 py-1 md:hidden">
           {navItems.map((item) => (
             <button
               key={item.id}
@@ -518,28 +648,27 @@ export const App: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="print-reset-layout mx-auto max-w-7xl px-4 pt-5 sm:px-6">
+      <main className="print-reset-layout mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5">
         {activeTab === 'editor' && (
           <div>
-            {/* Sample shop reminder banner so users don't accidentally send the demo bank account */}
-            {shop.bank.accountNumber === '0909123456' && (
-              <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+            {/* Compact sample shop reminder banner */}
+            {!whiteLabel.lockBankAccount && shop.bank.accountNumber === '0909123456' && (
+              <div className="no-print mb-3 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-xs">
                 <span>
-                  Bạn đang dùng <strong>thông tin cửa hàng &amp; STK mẫu</strong>. Hãy đổi sang ngân
-                  hàng của bạn trước khi gửi hóa đơn cho khách!
+                  Đang dùng <strong>STK mẫu</strong> — đổi sang tài khoản của bạn trước khi gửi khách.
                 </span>
                 <button
                   type="button"
                   onClick={() => setActiveTab('settings')}
-                  className="shrink-0 rounded-lg bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
+                  className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700 sm:px-3"
                 >
                   Đổi STK ngay
                 </button>
               </div>
             )}
 
-            {/* Quick Action Toolbar */}
-            <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+            {/* Desktop Quick Action Toolbar (hidden on mobile; replaced by thumb-friendly Sticky Bottom Bar) */}
+            <div className="no-print mb-5 hidden flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs lg:flex">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -573,7 +702,7 @@ export const App: React.FC = () => {
                   type="button"
                   disabled={busyExport}
                   onClick={handleCopyPng}
-                  className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:inline-flex"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   <Copy className="h-4 w-4" />
                   Copy ảnh
@@ -608,7 +737,7 @@ export const App: React.FC = () => {
             </div>
 
             {/* Mobile Pane Switcher */}
-            <div className="no-print mb-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-200/70 p-1 lg:hidden">
+            <div className="no-print mb-3 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-200/75 p-1 lg:hidden">
               <button
                 type="button"
                 onClick={() => setMobilePane('edit')}
@@ -627,7 +756,7 @@ export const App: React.FC = () => {
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
-                Xem trước & QR
+                Xem trước &amp; QR
               </button>
             </div>
 
@@ -644,6 +773,7 @@ export const App: React.FC = () => {
                   onOpenCatalog={handleOpenCatalog}
                   onQuickSaveProduct={handleQuickSaveProduct}
                   onQuickSaveCustomer={handleQuickSaveCustomer}
+                  onConvertQuoteToInvoice={() => handleConvertQuoteToInvoice(currentInvoice)}
                 />
               </div>
 
@@ -662,6 +792,83 @@ export const App: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {/* Mobile Sticky Bottom Action Bar (1-hand thumb ergonomics) */}
+            <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-2.5 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur lg:hidden">
+              {mobileExportOpen && (
+                <div className="mb-2.5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2.5 shadow-sm">
+                  <button
+                    type="button"
+                    disabled={busyExport}
+                    onClick={handleDownloadPdf}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800"
+                  >
+                    <FileDown className="h-4 w-4" />
+                    Tải PDF
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyExport}
+                    onClick={handleDownloadPng}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700"
+                  >
+                    <Download className="h-4 w-4" />
+                    Tải PNG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyExport}
+                    onClick={handlePrintDirect}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700"
+                  >
+                    <Printer className="h-4 w-4" />
+                    In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCreateNewInvoice}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700"
+                  >
+                    <FilePlus2 className="h-4 w-4" />
+                    Tạo phiếu mới
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveInvoice}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-xs active:bg-emerald-700"
+                >
+                  <Save className="h-4 w-4" />
+                  Lưu
+                </button>
+                <button
+                  type="button"
+                  disabled={busyExport}
+                  onClick={handleShareZalo}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2.5 text-xs font-bold text-white shadow-xs active:bg-sky-700 disabled:opacity-50"
+                >
+                  <Share2 className="h-4 w-4" />
+                  Gửi Zalo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileExportOpen((prev) => !prev)}
+                  className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                    mobileExportOpen
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-300 bg-white text-slate-800'
+                  }`}
+                >
+                  <span>Xuất / In</span>
+                  <ChevronUp
+                    className={`h-4 w-4 transition-transform ${mobileExportOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -674,6 +881,7 @@ export const App: React.FC = () => {
             onToggleStatus={handleToggleInvoiceStatus}
             onDeleteInvoice={handleDeleteInvoice}
             onOpenUpgrade={openUpgrade}
+            onConvertQuoteToInvoice={handleConvertQuoteToInvoice}
           />
         )}
 
@@ -687,6 +895,7 @@ export const App: React.FC = () => {
             onSaveProducts={handleSaveProducts}
             onSaveCustomers={handleSaveCustomers}
             onOpenUpgrade={openUpgrade}
+            onAddProductToInvoice={handleAddProductToInvoice}
           />
         )}
 
@@ -694,6 +903,8 @@ export const App: React.FC = () => {
           <ShopSettingsTab
             shop={shop}
             isPro={isPro}
+            lockBankAccount={whiteLabel.lockBankAccount}
+            lockShopProfile={whiteLabel.lockShopProfile}
             onSaveShop={handleSaveShop}
             onImportBackup={handleImportBackup}
             onOpenUpgrade={openUpgrade}
@@ -701,11 +912,13 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Pro Upgrade & License Modal */}
+      {/* Pro Upgrade & White-Label Modal */}
       <UpgradeModal
         isOpen={upgradeOpen}
         reason={upgradeReason}
         activeLicense={activeLicense}
+        whiteLabelDemoActive={whiteLabelDemo}
+        onToggleWhiteLabelDemo={handleToggleWhiteLabelDemo}
         onClose={() => setUpgradeOpen(false)}
         onActivateLicense={handleActivateLicense}
         onDeactivateLicense={handleDeactivateLicense}
@@ -713,7 +926,7 @@ export const App: React.FC = () => {
 
       {/* Toast Notification */}
       {toast && (
-        <div className="no-print fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-lg">
+        <div className="no-print fixed right-4 bottom-20 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-lg lg:bottom-4">
           <CheckCircle2 className="h-4 w-4 text-emerald-400" />
           <span>{toast}</span>
         </div>

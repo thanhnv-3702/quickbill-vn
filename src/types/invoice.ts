@@ -63,6 +63,8 @@ export interface InvoiceRecord {
   note: string;
   qrMemo: string;
   showVietQr: boolean;
+  /** Optional customer hand-drawn acceptance signature (PNG DataURL) */
+  customerSignatureDataUrl?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -101,4 +103,25 @@ export interface ActiveLicense {
   key: string;
   payload: ProLicensePayload;
   activatedAt: string;
+}
+
+export interface WhiteLabelConfig {
+  /** Bật chế độ White-Label dành cho bản bán riêng cho chủ tiệm (1,5–3 triệu) */
+  enabled: boolean;
+  /** Tên thương hiệu hiển thị trên thanh tiêu đề */
+  brandName: string;
+  /** Khẩu hiệu hiển thị dưới tên thương hiệu */
+  brandTagline: string;
+  /** Khóa cứng thông tin ngân hàng VietQR (nhân viên không thể sửa STK) */
+  lockBankAccount: boolean;
+  /** Khóa cứng tên/địa chỉ/logo cửa hàng */
+  lockShopProfile: boolean;
+  /** Mở sẵn toàn bộ tính năng Pro cho toàn đội thợ/nhân viên */
+  forcePro: boolean;
+  /** Ẩn nút Nâng cấp Pro (dành cho bản White-Label đã thanh toán trọn gói) */
+  hideUpgradePrompts: boolean;
+  /** Thông tin cửa hàng & STK cố định khi bật White-Label */
+  lockedShop?: Partial<ShopProfile>;
+  /** Bảng giá dịch vụ nạp sẵn cố định cho nhân viên chọn nhanh */
+  presetProducts?: SavedProduct[];
 }

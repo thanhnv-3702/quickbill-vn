@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowRightLeft,
+  Calendar,
   CheckCircle2,
   Clock,
   Copy,
@@ -13,7 +15,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { DocumentType, InvoiceRecord, PaymentStatus } from '../types/invoice';
-import { calculateInvoiceTotals, formatVnd } from '../lib/money';
+import { calculateHistoryKpis, calculateInvoiceTotals, formatVnd } from '../lib/money';
 import { exportInvoicesCsv } from '../lib/storage';
 import { triggerTextDownload } from '../lib/exportInvoice';
 
@@ -22,6 +24,7 @@ export interface HistoryTabProps {
   isPro: boolean;
   onOpenInvoice: (inv: InvoiceRecord) => void;
   onDuplicateInvoice: (inv: InvoiceRecord) => void;
+  onConvertQuoteToInvoice?: (inv: InvoiceRecord) => void;
   onToggleStatus: (id: string, status: PaymentStatus) => void;
   onDeleteInvoice: (id: string) => void;
   onOpenUpgrade: (reason?: string) => void;
@@ -69,46 +72,38 @@ function formatDateVi(isoDate: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function formatMonthVi(ym: string): string {
+  const [year, month] = ym.split('-');
+  if (!year || !month) return ym;
+  return `Tháng ${month}/${year}`;
+}
+
 export function HistoryTab({
   invoices,
   isPro,
   onOpenInvoice,
   onDuplicateInvoice,
+  onConvertQuoteToInvoice,
   onToggleStatus,
   onDeleteInvoice,
   onOpenUpgrade,
 }: HistoryTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [monthFilter, setMonthFilter] = useState<string>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const kpis = useMemo(() => {
-    let collected = 0;
-    let pending = 0;
-    let paidCount = 0;
+  const kpis = useMemo(() => calculateHistoryKpis(invoices), [invoices]);
 
+  const availableMonths = useMemo(() => {
+    const months = new Set<string>();
     for (const inv of invoices) {
-      const totals = calculateInvoiceTotals(inv);
-      if (inv.status === 'paid') {
-        collected += totals.grandTotal;
-        paidCount += 1;
-      } else if (inv.status === 'partial') {
-        const paidPart = Math.min(totals.grandTotal, totals.paidAmount);
-        collected += paidPart;
-        pending += Math.max(0, totals.grandTotal - paidPart);
-      } else if (inv.status === 'unpaid') {
-        const paidPart = Math.min(totals.grandTotal, totals.paidAmount);
-        collected += paidPart;
-        pending += Math.max(0, totals.grandTotal - paidPart);
+      const ym = inv.issueDate?.slice(0, 7);
+      if (ym && /^\d{4}-\d{2}$/.test(ym)) {
+        months.add(ym);
       }
     }
-
-    return {
-      collected,
-      pending,
-      totalCount: invoices.length,
-      paidCount,
-    };
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
   }, [invoices]);
 
   const filteredInvoices = useMemo(() => {
@@ -117,13 +112,16 @@ export function HistoryTab({
       if (statusFilter !== 'all' && inv.status !== statusFilter) {
         return false;
       }
+      if (monthFilter !== 'all' && !inv.issueDate.startsWith(monthFilter)) {
+        return false;
+      }
       if (!q) return true;
       const code = inv.code.toLowerCase();
       const customerName = inv.customer.name.toLowerCase();
       const customerPhone = inv.customer.phone.toLowerCase();
       return code.includes(q) || customerName.includes(q) || customerPhone.includes(q);
     });
-  }, [invoices, searchQuery, statusFilter]);
+  }, [invoices, searchQuery, statusFilter, monthFilter]);
 
   const handleExportCsv = () => {
     if (!isPro) {
@@ -139,7 +137,7 @@ export function HistoryTab({
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-slate-500">Tổng doanh thu đã thu</span>
@@ -166,7 +164,22 @@ export function HistoryTab({
             {formatVnd(kpis.pending)}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Gồm các phiếu chưa thanh toán &amp; còn thiếu cọc
+            Chỉ tính Hóa đơn &amp; Biên lai chưa thu
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-slate-500">Báo giá đang gửi</span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+              <FileText className="h-5 w-5" />
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
+            {formatVnd(kpis.quoteTotal)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {kpis.quoteCount} bảng báo giá ước tính
           </p>
         </div>
 
@@ -181,26 +194,45 @@ export function HistoryTab({
             {kpis.totalCount}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Lưu trữ cục bộ an toàn trên trình duyệt
+            Lưu trữ cục bộ an toàn trên máy
           </p>
         </div>
       </div>
 
-      {/* Toolbar: Search, Status Pills, Export CSV */}
+      {/* Toolbar: Search, Month Filter, Status Pills, Export CSV */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo mã phiếu, tên khách hàng hoặc SĐT..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
-            />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm theo mã phiếu, tên khách hàng hoặc SĐT..."
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              />
+            </div>
+
+            <div className="relative sm:w-52">
+              <Calendar className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <select
+                aria-label="Lọc theo tháng"
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-3 pl-9 text-sm font-medium text-slate-700 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              >
+                <option value="all">Tất cả các tháng</option>
+                {availableMonths.map((ym) => (
+                  <option key={ym} value={ym}>
+                    {formatMonthVi(ym)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {STATUS_FILTERS.map((filter) => {
                 const active = statusFilter === filter.value;
@@ -319,6 +351,17 @@ export function HistoryTab({
                       <FolderOpen className="h-3.5 w-3.5" />
                       <span>Mở sửa</span>
                     </button>
+
+                    {inv.docType === 'quote' && onConvertQuoteToInvoice && (
+                      <button
+                        type="button"
+                        onClick={() => onConvertQuoteToInvoice(inv)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                      >
+                        <ArrowRightLeft className="h-3.5 w-3.5" />
+                        <span>Tạo Hóa đơn</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

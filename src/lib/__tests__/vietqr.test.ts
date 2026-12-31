@@ -117,4 +117,26 @@ describe('buildVietQrPayload', () => {
     expect(payload).toContain('5802VN6304');
     expect(payload.slice(-4)).toBe(crc16Ccitt(payload.slice(0, -4)));
   });
+
+  it('builds exact EMVCo/NAPAS VietQR tags and valid CRC16 for TPBank Pro upgrade payload (UT-03)', () => {
+    const payload = buildVietQrPayload({
+      bankBin: '970423',
+      accountNumber: '00668814001',
+      amount: 99000,
+      memo: 'NANG CAP QUICKBILL PRO',
+    });
+
+    expect(payload).toContain('010212');
+    expect(payload).toContain('970423');
+    expect(payload).toContain('00668814001');
+    expect(payload).toContain('0006970423011100668814001');
+    expect(payload).toContain('5303704');
+    expect(payload).toContain('540599000');
+    expect(payload).toContain('5802VN');
+    expect(payload).toContain('62260822NANG CAP QUICKBILL PRO');
+
+    const crcTag = payload.slice(-8);
+    expect(crcTag).toMatch(/^6304[0-9A-F]{4}$/);
+    expect(payload.slice(-4)).toBe(crc16Ccitt(payload.slice(0, -4)));
+  });
 });

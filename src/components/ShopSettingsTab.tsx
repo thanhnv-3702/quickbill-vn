@@ -1,4 +1,4 @@
-import { type ChangeEvent, useRef, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
@@ -8,17 +8,24 @@ import {
   ImagePlus,
   Landmark,
   PenTool,
+  QrCode,
+  ShieldCheck,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { VIETNAM_BANKS, findBankByBin } from '../data/banks';
 import { exportAllDataJson } from '../lib/storage';
 import { triggerTextDownload } from '../lib/exportInvoice';
+import { renderVietQrDataUrl } from '../lib/vietqr';
 import type { ShopProfile } from '../types/invoice';
+import { SignaturePad } from './SignaturePad';
 
 export interface ShopSettingsTabProps {
   shop: ShopProfile;
   isPro: boolean;
+  lockBankAccount?: boolean;
+  lockShopProfile?: boolean;
   onSaveShop: (next: ShopProfile) => void;
   onImportBackup: (json: string) => void;
   onOpenUpgrade: (reason?: string) => void;
@@ -38,6 +45,8 @@ function normalizeVietnameseUpper(input: string): string {
 export function ShopSettingsTab({
   shop,
   isPro,
+  lockBankAccount = false,
+  lockShopProfile = false,
   onSaveShop,
   onImportBackup,
   onOpenUpgrade,
@@ -50,6 +59,38 @@ export function ShopSettingsTab({
   const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
+  const [qrPreviewUrl, setQrPreviewUrl] = useState('');
+  const [showSignaturePad, setShowSignaturePad] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const bin = shop.bank.bankBin.trim();
+    const account = shop.bank.accountNumber.trim();
+    if (!bin || !account) {
+      setQrPreviewUrl('');
+      return;
+    }
+
+    renderVietQrDataUrl(
+      {
+        bankBin: bin,
+        accountNumber: account,
+        amount: 100000,
+        memo: 'TEST VIETQR',
+      },
+      180,
+    )
+      .then((url) => {
+        if (active) setQrPreviewUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrPreviewUrl('');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [shop.bank.bankBin, shop.bank.accountNumber]);
 
   const updateField = <K extends keyof ShopProfile>(key: K, value: ShopProfile[K]) => {
     onSaveShop({ ...shop, [key]: value });
@@ -59,6 +100,7 @@ export function ShopSettingsTab({
     key: K,
     value: ShopProfile['bank'][K],
   ) => {
+    if (lockBankAccount) return;
     onSaveShop({
       ...shop,
       bank: {
@@ -69,6 +111,7 @@ export function ShopSettingsTab({
   };
 
   const handleBankChange = (bin: string) => {
+    if (lockBankAccount) return;
     const bank = findBankByBin(bin);
     onSaveShop({
       ...shop,
@@ -78,6 +121,17 @@ export function ShopSettingsTab({
         bankShortName: bank?.shortName ?? shop.bank.bankShortName,
       },
     });
+  };
+
+  const handleToggleSignaturePad = () => {
+    setUploadError('');
+    if (!isPro) {
+      onOpenUpgrade(
+        'Ký tay trực tiếp hoặc gắn chữ ký số của shop lên hóa đơn là tính năng dành riêng cho gói Pro.',
+      );
+      return;
+    }
+    setShowSignaturePad((prev) => !prev);
   };
 
   const handleImagePickClick = (target: 'logo' | 'signature') => {
@@ -185,16 +239,25 @@ export function ShopSettingsTab({
 
       {/* Section 1: Shop Profile */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-        <div className="mb-5 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-            <Building2 className="h-5 w-5" />
-          </span>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Thông tin cửa hàng / Doanh nghiệp</h2>
-            <p className="text-xs text-slate-500">
-              Hiển thị ở phần đầu hóa đơn, báo giá và biên lai gửi khách hàng.
-            </p>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <Building2 className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Thông tin cửa hàng / Doanh nghiệp</h2>
+              <p className="text-xs text-slate-500">
+                Hiển thị ở phần đầu hóa đơn, báo giá và biên lai gửi khách hàng.
+              </p>
+            </div>
           </div>
+
+          {lockShopProfile && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Đã khóa bởi Chủ tiệm</span>
+            </span>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -204,10 +267,11 @@ export function ShopSettingsTab({
             </label>
             <input
               type="text"
+              disabled={lockShopProfile}
               value={shop.name}
               onChange={(e) => updateField('name', e.target.value)}
               placeholder="CỬA HÀNG MINH ANH STUDIO"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -217,10 +281,11 @@ export function ShopSettingsTab({
             </label>
             <input
               type="text"
+              disabled={lockShopProfile}
               value={shop.tagline}
               onChange={(e) => updateField('tagline', e.target.value)}
               placeholder="Thiết kế & Dịch vụ Chuyên nghiệp"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -230,10 +295,11 @@ export function ShopSettingsTab({
             </label>
             <input
               type="text"
+              disabled={lockShopProfile}
               value={shop.phone}
               onChange={(e) => updateField('phone', e.target.value)}
               placeholder="0909 123 456"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -241,10 +307,11 @@ export function ShopSettingsTab({
             <label className="mb-1 block text-xs font-semibold text-slate-700">Email liên hệ</label>
             <input
               type="email"
+              disabled={lockShopProfile}
               value={shop.email}
               onChange={(e) => updateField('email', e.target.value)}
               placeholder="lienhe@shopcuaban.vn"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -252,10 +319,11 @@ export function ShopSettingsTab({
             <label className="mb-1 block text-xs font-semibold text-slate-700">Địa chỉ</label>
             <input
               type="text"
+              disabled={lockShopProfile}
               value={shop.address}
               onChange={(e) => updateField('address', e.target.value)}
               placeholder="128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -265,10 +333,11 @@ export function ShopSettingsTab({
             </label>
             <input
               type="text"
+              disabled={lockShopProfile}
               value={shop.taxCode}
               onChange={(e) => updateField('taxCode', e.target.value)}
               placeholder="031xxxxxxx"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -278,10 +347,11 @@ export function ShopSettingsTab({
             </label>
             <input
               type="text"
+              disabled={lockShopProfile}
               value={shop.signerName}
               onChange={(e) => updateField('signerName', e.target.value)}
               placeholder="Nguyễn Minh Anh"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
 
@@ -291,10 +361,11 @@ export function ShopSettingsTab({
             </label>
             <textarea
               rows={2}
+              disabled={lockShopProfile}
               value={shop.defaultNote}
               onChange={(e) => updateField('defaultNote', e.target.value)}
               placeholder="Cảm ơn quý khách đã tin tưởng ủng hộ!"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
         </div>
@@ -314,55 +385,109 @@ export function ShopSettingsTab({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Ngân hàng</label>
-            <select
-              value={shop.bank.bankBin}
-              onChange={(e) => handleBankChange(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
-            >
-              {VIETNAM_BANKS.map((bank) => (
-                <option key={bank.bin} value={bank.bin}>
-                  {bank.shortName} ({bank.code})
-                </option>
-              ))}
-            </select>
+        {lockBankAccount && (
+          <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>
+              Đã khóa cứng bởi Chủ cửa hàng (White-Label) — Nhân viên không thể đổi STK nhận tiền
+            </span>
           </div>
+        )}
 
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">Số tài khoản</label>
-            <input
-              type="text"
-              value={shop.bank.accountNumber}
-              onChange={(e) => updateBankField('accountNumber', e.target.value.replace(/\s+/g, ''))}
-              placeholder="0909123456"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label className="block text-xs font-semibold text-slate-700">
-                Tên chủ tài khoản
-              </label>
-              <button
-                type="button"
-                onClick={() =>
-                  updateBankField('accountName', normalizeVietnameseUpper(shop.bank.accountName))
-                }
-                className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700"
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Ngân hàng</label>
+              <select
+                disabled={lockBankAccount}
+                value={shop.bank.bankBin}
+                onChange={(e) => handleBankChange(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
               >
-                Viết HOA không dấu
-              </button>
+                {VIETNAM_BANKS.map((bank) => (
+                  <option key={bank.bin} value={bank.bin}>
+                    {bank.shortName} ({bank.code})
+                  </option>
+                ))}
+              </select>
             </div>
-            <input
-              type="text"
-              value={shop.bank.accountName}
-              onChange={(e) => updateBankField('accountName', e.target.value.toUpperCase())}
-              placeholder="NGUYEN MINH ANH"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm uppercase text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
-            />
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">Số tài khoản</label>
+              <input
+                type="text"
+                disabled={lockBankAccount}
+                value={shop.bank.accountNumber}
+                onChange={(e) => updateBankField('accountNumber', e.target.value.replace(/\s+/g, ''))}
+                placeholder="0909123456"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Tên chủ tài khoản
+                </label>
+                <button
+                  type="button"
+                  disabled={lockBankAccount}
+                  onClick={() =>
+                    updateBankField('accountName', normalizeVietnameseUpper(shop.bank.accountName))
+                  }
+                  className="text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Viết HOA không dấu
+                </button>
+              </div>
+              <input
+                type="text"
+                disabled={lockBankAccount}
+                value={shop.bank.accountName}
+                onChange={(e) => updateBankField('accountName', e.target.value.toUpperCase())}
+                placeholder="NGUYEN MINH ANH"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm uppercase text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+              />
+            </div>
+          </div>
+
+          {/* Live VietQR Preview Card */}
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 text-center lg:col-span-4">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+              <QrCode className="h-4 w-4 text-emerald-600" />
+              <span>Xem trước mã VietQR thực tế</span>
+            </div>
+
+            {qrPreviewUrl ? (
+              <>
+                <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-xs">
+                  <img
+                    src={qrPreviewUrl}
+                    alt="Xem trước VietQR"
+                    className="h-36 w-36 object-contain"
+                  />
+                </div>
+                <p className="mt-2 font-mono text-xs font-bold text-slate-900">
+                  {shop.bank.bankShortName || findBankByBin(shop.bank.bankBin)?.shortName} ·{' '}
+                  {shop.bank.accountNumber}
+                </p>
+                {shop.bank.accountName && (
+                  <p className="text-[11px] font-semibold uppercase text-slate-600">
+                    {shop.bank.accountName}
+                  </p>
+                )}
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Quét thử app ngân hàng: 100.000 đ · TEST VIETQR
+                </p>
+              </>
+            ) : (
+              <div className="flex h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-white px-4 text-slate-400">
+                <QrCode className="h-7 w-7" />
+                <p className="mt-2 text-xs font-medium text-slate-500">
+                  Nhập số tài khoản để xem &amp; quét thử mã VietQR ngay
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -461,21 +586,56 @@ export function ShopSettingsTab({
 
           {/* Signature card */}
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-800">Chữ ký số / Con dấu</span>
-              {shop.signatureDataUrl && (
-                <button
-                  type="button"
-                  onClick={() => updateField('signatureDataUrl', '')}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Gỡ ảnh</span>
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {showSignaturePad && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSignaturePad(false)}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    <span>Đóng khung ký</span>
+                  </button>
+                )}
+                {shop.signatureDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => updateField('signatureDataUrl', '')}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Gỡ ảnh</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            {shop.signatureDataUrl ? (
+            {showSignaturePad && isPro ? (
+              <div className="space-y-2.5">
+                <SignaturePad
+                  label="Ký tay chữ ký chủ shop"
+                  hint="Dùng chuột hoặc ngón tay ký vào khung bên dưới rồi bấm Lưu chữ ký"
+                  initialDataUrl={shop.signatureDataUrl || undefined}
+                  height={140}
+                  onSave={(dataUrl) => {
+                    updateField('signatureDataUrl', dataUrl);
+                    setShowSignaturePad(false);
+                  }}
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => handleImagePickClick('signature')}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Tải ảnh lên</span>
+                  </button>
+                </div>
+              </div>
+            ) : shop.signatureDataUrl ? (
               <div className="flex flex-col items-center gap-3">
                 <div className="flex h-24 w-full items-center justify-center rounded-xl border border-slate-200 bg-white p-2">
                   <img
@@ -484,26 +644,52 @@ export function ShopSettingsTab({
                     className="max-h-20 max-w-full object-contain"
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleImagePickClick('signature')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  <span>Đổi chữ ký</span>
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleSignaturePad}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+                  >
+                    <PenTool className="h-3.5 w-3.5" />
+                    <span>Ký tay trực tiếp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleImagePickClick('signature')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Tải ảnh lên</span>
+                  </button>
+                </div>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => handleImagePickClick('signature')}
-                className="flex h-32 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white text-slate-500 transition hover:border-emerald-500 hover:text-emerald-700"
-              >
-                <PenTool className="h-6 w-6" />
-                <span className="text-xs font-semibold">
-                  {isPro ? 'Chọn ảnh Chữ ký PNG (tối đa 500KB)' : 'Nâng cấp Pro để tải lên Chữ ký'}
+              <div className="flex min-h-32 w-full flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-white p-4 text-center text-slate-500">
+                <PenTool className="h-6 w-6 text-slate-400" />
+                <span className="text-xs font-medium text-slate-500">
+                  {isPro
+                    ? 'Ký tay trực tiếp hoặc tải ảnh chữ ký PNG (tối đa 500KB)'
+                    : 'Nâng cấp Pro để ký tay hoặc tải lên Chữ ký'}
                 </span>
-              </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleToggleSignaturePad}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700"
+                  >
+                    <PenTool className="h-3.5 w-3.5" />
+                    <span>Ký tay trực tiếp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleImagePickClick('signature')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Tải ảnh lên</span>
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         </div>

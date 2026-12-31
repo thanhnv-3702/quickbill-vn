@@ -19,8 +19,8 @@ const DOC_TITLES: Record<InvoiceRecord['docType'], { vi: string; sub: string }> 
 };
 
 const STATUS_BADGES: Record<InvoiceRecord['status'], { label: string; className: string }> = {
-  paid: { label: 'ĐÃ THANH TOÁN', className: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-  partial: { label: 'ĐÃ ĐẶT CỌC', className: 'bg-amber-100 text-amber-800 border-amber-300' },
+  paid: { label: 'ĐÃ THANH TOÁN', className: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
+  partial: { label: 'ĐÃ ĐẶT CỌC', className: 'bg-amber-50 text-amber-800 border-amber-300' },
   unpaid: { label: 'CHƯA THANH TOÁN', className: 'bg-rose-50 text-rose-700 border-rose-200' },
   draft: { label: 'BẢN NHÁP', className: 'bg-slate-100 text-slate-700 border-slate-300' },
 };
@@ -45,7 +45,8 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
   const bankMeta = findBankByBin(shop.bank.bankBin);
   const effectiveTemplate = isPro ? invoice.template : 'classic';
   const showLogo = isPro && Boolean(shop.logoDataUrl);
-  const showSignature = isPro && Boolean(shop.signatureDataUrl);
+  const hasCustomerSig = Boolean(invoice.customerSignatureDataUrl);
+  const showShopSig = isPro && Boolean(shop.signatureDataUrl);
 
   useEffect(() => {
     let active = true;
@@ -90,56 +91,69 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
     return (
       <div
         ref={previewRef}
-        className="print-only-area mx-auto w-full max-w-[380px] rounded-xl border border-slate-200 bg-white p-5 font-mono text-xs text-slate-900 shadow-sm"
+        className="print-only-area mx-auto w-full max-w-[380px] rounded-xl border border-slate-200/90 bg-white p-5 font-mono text-xs text-slate-900 shadow-sm"
       >
-        <div className="border-b border-dashed border-slate-300 pb-3 text-center">
+        <div className="border-b border-dashed border-slate-300 pb-3.5 text-center">
           {showLogo && (
             <img
               src={shop.logoDataUrl}
               alt="Logo"
-              className="mx-auto mb-2 h-12 w-auto max-w-[140px] object-contain"
+              className="mx-auto mb-2.5 h-12 w-auto max-w-[140px] object-contain"
             />
           )}
-          <div className="text-base font-bold uppercase tracking-tight">{shop.name || 'TÊN CỬA HÀNG'}</div>
-          {shop.address && <div className="mt-0.5 text-[11px] text-slate-600">{shop.address}</div>}
-          {shop.phone && <div className="text-[11px] text-slate-600">ĐT: {shop.phone}</div>}
+          <div className="text-base font-extrabold uppercase tracking-tight text-slate-950">
+            {shop.name || 'TÊN CỬA HÀNG'}
+          </div>
+          {shop.tagline && <div className="mt-0.5 text-[10px] text-slate-500">{shop.tagline}</div>}
+          {shop.address && <div className="mt-1 text-[11px] leading-snug text-slate-600">{shop.address}</div>}
+          <div className="mt-0.5 flex flex-wrap justify-center gap-x-2.5 text-[11px] text-slate-600">
+            {shop.phone && <span>ĐT: {shop.phone}</span>}
+            {shop.taxCode && <span>MST: {shop.taxCode}</span>}
+          </div>
         </div>
 
         <div className="border-b border-dashed border-slate-300 py-3 text-center">
-          <div className="text-sm font-bold">{docTitle.vi}</div>
+          <div className="text-sm font-extrabold tracking-wide text-slate-950">{docTitle.vi}</div>
           <div className="mt-1 inline-flex">
-            <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${statusBadge.className}`}>
+            <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-wide ${statusBadge.className}`}>
               {statusBadge.label}
             </span>
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-slate-600">
-            <span>Số: {invoice.code}</span>
+          <div className="mt-2 flex justify-between text-[11px] text-slate-600">
+            <span>
+              Số: <strong className="text-slate-900">{invoice.code}</strong>
+            </span>
             <span>Ngày: {formatDateVi(invoice.issueDate)}</span>
           </div>
           {invoice.customer.name && (
-            <div className="mt-1 text-left text-[11px]">
-              Khách: <span className="font-semibold">{invoice.customer.name}</span>
-              {invoice.customer.phone ? ` (${invoice.customer.phone})` : ''}
+            <div className="mt-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-left text-[11px] leading-snug">
+              <div>
+                Khách: <span className="font-bold text-slate-900">{invoice.customer.name}</span>
+                {invoice.customer.phone ? ` (${invoice.customer.phone})` : ''}
+              </div>
+              {invoice.customer.address && (
+                <div className="mt-0.5 text-[10px] text-slate-500">Đ/c: {invoice.customer.address}</div>
+              )}
             </div>
           )}
         </div>
 
-        <div className="border-b border-dashed border-slate-300 py-2">
-          <div className="mb-1 flex justify-between text-[10px] font-bold uppercase text-slate-500">
+        <div className="border-b border-dashed border-slate-300 py-2.5">
+          <div className="mb-1.5 flex justify-between border-b border-dotted border-slate-200 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
             <span>Mặt hàng</span>
             <span>Thành tiền</span>
           </div>
           <div className="space-y-2">
             {invoice.items.map((item, idx) => (
               <div key={item.id}>
-                <div className="font-semibold">
+                <div className="font-bold text-slate-900">
                   {idx + 1}. {item.name || 'Sản phẩm'}
                 </div>
-                <div className="flex justify-between text-[11px] text-slate-600">
-                  <span>
-                    {item.quantity} {item.unit || 'cái'} x {formatNumber(item.unitPrice)}
+                <div className="mt-0.5 flex justify-between text-[11px] text-slate-600">
+                  <span className="tabular-nums">
+                    {item.quantity} {item.unit || 'cái'} × {formatNumber(item.unitPrice)}
                   </span>
-                  <span className="font-semibold text-slate-900 tabular-nums">
+                  <span className="font-bold text-slate-950 tabular-nums">
                     {formatNumber(Math.round(item.quantity * item.unitPrice))}
                   </span>
                 </div>
@@ -148,52 +162,63 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
           </div>
         </div>
 
-        <div className="space-y-1 border-b border-dashed border-slate-300 py-2.5 text-[11px] tabular-nums">
-          <div className="flex justify-between">
+        <div className="space-y-1 border-b border-dashed border-slate-300 py-3 text-[11px] tabular-nums">
+          <div className="flex justify-between text-slate-600">
             <span>Tạm tính:</span>
-            <span>{formatVnd(totals.subtotal)}</span>
+            <span className="font-medium text-slate-900">{formatVnd(totals.subtotal)}</span>
           </div>
           {totals.discountAmount > 0 && (
             <div className="flex justify-between text-rose-600">
-              <span>Giảm giá:</span>
+              <span>
+                Giảm giá{invoice.discountType === 'percent' ? ` (${invoice.discountValue}%)` : ''}:
+              </span>
               <span>-{formatVnd(totals.discountAmount)}</span>
             </div>
           )}
           {totals.taxAmount > 0 && (
-            <div className="flex justify-between">
+            <div className="flex justify-between text-slate-600">
               <span>VAT ({invoice.taxPercent}%):</span>
-              <span>{formatVnd(totals.taxAmount)}</span>
+              <span className="text-slate-900">{formatVnd(totals.taxAmount)}</span>
             </div>
           )}
           {totals.shippingFee > 0 && (
-            <div className="flex justify-between">
+            <div className="flex justify-between text-slate-600">
               <span>Phí giao hàng:</span>
-              <span>{formatVnd(totals.shippingFee)}</span>
+              <span className="text-slate-900">{formatVnd(totals.shippingFee)}</span>
             </div>
           )}
-          <div className="flex justify-between pt-1 text-sm font-bold">
+          <div className="mt-1.5 flex items-baseline justify-between rounded-lg bg-slate-100 px-2.5 py-2 text-sm font-extrabold text-slate-950">
             <span>TỔNG CỘNG:</span>
             <span>{formatVnd(totals.grandTotal)}</span>
           </div>
           {totals.paidAmount > 0 && (
-            <>
+            <div className="space-y-0.5 pt-1">
               <div className="flex justify-between text-emerald-700">
                 <span>Đã thanh toán:</span>
-                <span>{formatVnd(totals.paidAmount)}</span>
+                <span className="font-semibold">-{formatVnd(totals.paidAmount)}</span>
               </div>
-              <div className="flex justify-between font-bold">
+              <div className="flex justify-between text-xs font-extrabold text-slate-950">
                 <span>Còn phải thu:</span>
                 <span>{formatVnd(totals.remainingDue)}</span>
               </div>
-            </>
+            </div>
           )}
         </div>
 
         {invoice.showVietQr && qrDataUrl && (
-          <div className="py-3 text-center">
-            <div className="mb-1 text-[11px] font-bold">QUÉT VIETQR THANH TOÁN NHANH</div>
-            <img src={qrDataUrl} alt="VietQR" className="mx-auto h-40 w-40 rounded border border-slate-200 p-1" />
-            <div className="mt-1.5 text-[11px] font-semibold">
+          <div className="py-3.5 text-center">
+            <div className="text-[11px] font-extrabold tracking-wide text-slate-900">
+              VIETQR THANH TOÁN NHANH
+            </div>
+            <div className="mb-2 mt-0.5 text-[10px] font-medium text-emerald-700">
+              Quét QR — Tự động điền đúng số tiền
+            </div>
+            <img
+              src={qrDataUrl}
+              alt="Mã VietQR thanh toán"
+              className="mx-auto h-40 w-40 rounded-lg border border-slate-200 bg-white p-1.5 shadow-2xs"
+            />
+            <div className="mt-2 text-[11px] font-bold text-slate-900">
               {bankMeta?.shortName || shop.bank.bankShortName} • {shop.bank.accountNumber}
             </div>
             <div className="text-[11px] uppercase text-slate-600">{shop.bank.accountName}</div>
@@ -204,13 +229,29 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
         )}
 
         {invoice.note && (
-          <div className="border-t border-dashed border-slate-300 pt-2.5 text-center text-[11px] text-slate-600">
+          <div className="border-t border-dashed border-slate-300 py-2.5 text-center text-[11px] leading-relaxed text-slate-600">
             {invoice.note}
           </div>
         )}
 
-        <div className="mt-3 text-center text-[10px] text-slate-400">
-          *** Cảm ơn quý khách & Hẹn gặp lại! ***
+        {hasCustomerSig && (
+          <div className="border-t border-dashed border-slate-300 py-2.5 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
+              Xác nhận nghiệm thu
+            </div>
+            <img
+              src={invoice.customerSignatureDataUrl}
+              alt="Chữ ký khách hàng"
+              className="mx-auto my-1 h-12 w-auto max-w-[150px] object-contain"
+            />
+            {invoice.customer.name && (
+              <div className="text-[11px] font-semibold text-slate-800">{invoice.customer.name}</div>
+            )}
+          </div>
+        )}
+
+        <div className="mt-1 border-t border-dashed border-slate-200 pt-2.5 text-center text-[10px] text-slate-400">
+          *** Cảm ơn quý khách &amp; Hẹn gặp lại! ***
         </div>
       </div>
     );
@@ -223,18 +264,22 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
   return (
     <div
       ref={previewRef}
-      className={`print-only-area mx-auto w-full max-w-[740px] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-sm ${
-        isCorporate ? 'border-2 border-slate-800' : 'border border-slate-200'
+      className={`print-only-area mx-auto w-full max-w-[740px] overflow-hidden rounded-2xl bg-white text-slate-900 ${
+        isCorporate
+          ? 'border-2 border-slate-800 shadow-sm'
+          : isModern
+            ? 'border border-emerald-100 shadow-md'
+            : 'border border-slate-200 border-t-4 border-t-emerald-600 shadow-sm'
       }`}
     >
       {/* HEADER */}
       <div
         className={
           isModern
-            ? 'bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 px-6 py-6 text-white sm:px-8'
+            ? 'bg-gradient-to-br from-emerald-700 via-emerald-600 to-teal-600 px-6 py-6 text-white sm:px-8 sm:py-7'
             : isCorporate
-              ? 'border-b-2 border-slate-800 bg-slate-50 px-6 py-6 sm:px-8'
-              : 'border-b border-slate-200 px-6 py-6 sm:px-8'
+              ? 'border-b-2 border-slate-800 bg-slate-50/90 px-6 py-6 sm:px-8 sm:py-7'
+              : 'border-b border-slate-200/90 bg-white px-6 py-6 sm:px-8 sm:py-7'
         }
       >
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -243,27 +288,35 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
               <img
                 src={shop.logoDataUrl}
                 alt="Logo"
-                className={`h-14 w-14 shrink-0 rounded-xl object-contain p-1 ${
-                  isModern ? 'bg-white' : 'border border-slate-200 bg-white'
+                className={`h-14 w-14 shrink-0 rounded-xl object-contain p-1.5 ${
+                  isModern
+                    ? 'bg-white shadow-sm'
+                    : isCorporate
+                      ? 'border border-slate-300 bg-white'
+                      : 'border border-slate-200 bg-white shadow-2xs'
                 }`}
               />
             )}
-            <div>
+            <div className="min-w-0">
               <h2
                 className={`text-lg font-extrabold tracking-tight sm:text-xl ${
-                  isModern ? 'text-white' : 'text-slate-900'
+                  isModern ? 'text-white' : 'text-slate-950'
                 }`}
               >
                 {shop.name || 'TÊN CỬA HÀNG / CÔNG TY'}
               </h2>
               {shop.tagline && (
-                <p className={`text-xs ${isModern ? 'text-emerald-100' : 'text-slate-500'}`}>
+                <p
+                  className={`mt-0.5 text-xs font-medium ${
+                    isModern ? 'text-emerald-100' : 'text-slate-500'
+                  }`}
+                >
                   {shop.tagline}
                 </p>
               )}
               <div
-                className={`mt-2 space-y-0.5 text-xs ${
-                  isModern ? 'text-emerald-50/90' : 'text-slate-600'
+                className={`mt-2 space-y-0.5 text-xs leading-relaxed ${
+                  isModern ? 'text-emerald-50/95' : 'text-slate-600'
                 }`}
               >
                 {shop.address && <div>Đ/c: {shop.address}</div>}
@@ -279,21 +332,21 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
           <div className="shrink-0 sm:text-right">
             <div
               className={`text-xl font-black tracking-tight sm:text-2xl ${
-                isModern ? 'text-white' : 'text-emerald-700'
+                isModern ? 'text-white' : isCorporate ? 'text-slate-900' : 'text-emerald-700'
               }`}
             >
               {docTitle.vi}
             </div>
             <div
-              className={`text-[11px] font-semibold tracking-widest ${
-                isModern ? 'text-emerald-100' : 'text-slate-400'
+              className={`mt-0.5 text-[11px] font-semibold tracking-widest ${
+                isModern ? 'text-emerald-100/95' : 'text-slate-400'
               }`}
             >
               {docTitle.sub} • #{invoice.code}
             </div>
-            <div className="mt-2 inline-flex">
+            <div className="mt-2.5 inline-flex">
               <span
-                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wide ${
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wider ${
                   isModern ? 'border-white/40 bg-white/15 text-white' : statusBadge.className
                 }`}
               >
@@ -307,40 +360,48 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
       {/* BODY */}
       <div className="p-6 sm:p-8">
         {/* Customer & Dates */}
-        <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+        <div
+          className={`mb-6 grid grid-cols-1 gap-4 rounded-xl border p-4 sm:grid-cols-2 ${
+            isCorporate
+              ? 'border-slate-300 bg-slate-50/70'
+              : isModern
+                ? 'border-emerald-100 bg-emerald-50/35'
+                : 'border-slate-200/80 bg-slate-50/75'
+          }`}
+        >
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
               Khách hàng
             </div>
-            <div className="mt-1 text-sm font-bold text-slate-900">
+            <div className="mt-1 text-sm font-bold text-slate-950">
               {invoice.customer.name || 'Khách lẻ'}
             </div>
-            {invoice.customer.phone && (
-              <div className="text-xs text-slate-600">SĐT: {invoice.customer.phone}</div>
-            )}
-            {invoice.customer.address && (
-              <div className="text-xs text-slate-600">Đ/c: {invoice.customer.address}</div>
-            )}
-            {invoice.customer.taxCode && (
-              <div className="text-xs text-slate-600">MST: {invoice.customer.taxCode}</div>
-            )}
+            <div className="mt-0.5 space-y-0.5 text-xs text-slate-600">
+              {invoice.customer.phone && <div>SĐT: {invoice.customer.phone}</div>}
+              {invoice.customer.address && <div>Đ/c: {invoice.customer.address}</div>}
+              {invoice.customer.taxCode && <div>MST: {invoice.customer.taxCode}</div>}
+            </div>
           </div>
 
-          <div className="space-y-1 text-xs sm:text-right">
+          <div className="flex flex-col justify-center space-y-1.5 text-xs sm:text-right">
             <div>
               <span className="text-slate-500">Số phiếu: </span>
-              <span className="font-bold text-slate-900">{invoice.code}</span>
+              <span className="font-bold text-slate-950 tabular-nums">{invoice.code}</span>
             </div>
             <div>
               <span className="text-slate-500">Ngày lập: </span>
-              <span className="font-semibold text-slate-800">{formatDateVi(invoice.issueDate)}</span>
+              <span className="font-semibold text-slate-800 tabular-nums">
+                {formatDateVi(invoice.issueDate)}
+              </span>
             </div>
             {invoice.dueDate && (
               <div>
                 <span className="text-slate-500">
                   {invoice.docType === 'quote' ? 'Hiệu lực đến: ' : 'Hạn thanh toán: '}
                 </span>
-                <span className="font-semibold text-slate-800">{formatDateVi(invoice.dueDate)}</span>
+                <span className="font-semibold text-slate-800 tabular-nums">
+                  {formatDateVi(invoice.dueDate)}
+                </span>
               </div>
             )}
           </div>
@@ -353,35 +414,52 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
               <tr
                 className={
                   isModern
-                    ? 'bg-emerald-50 text-emerald-900'
+                    ? 'bg-emerald-50/90 text-emerald-950'
                     : isCorporate
-                      ? 'border-y-2 border-slate-800 bg-slate-100 text-slate-900'
-                      : 'border-y border-slate-200 bg-slate-50 text-slate-600'
+                      ? 'border-y-2 border-slate-800 bg-slate-100 text-slate-950'
+                      : 'border-y border-slate-200 bg-slate-50/90 text-slate-600'
                 }
               >
-                <th className="w-10 px-2.5 py-2.5 text-center font-bold">#</th>
-                <th className="px-2.5 py-2.5 font-bold">Nội dung / Sản phẩm</th>
-                <th className="w-16 px-2 py-2.5 text-center font-bold">ĐVT</th>
-                <th className="w-16 px-2 py-2.5 text-right font-bold">SL</th>
-                <th className="w-28 px-2.5 py-2.5 text-right font-bold">Đơn giá</th>
-                <th className="w-32 px-2.5 py-2.5 text-right font-bold">Thành tiền</th>
+                <th className="w-10 px-2.5 py-2.5 text-center text-[11px] font-bold uppercase tracking-wider">
+                  #
+                </th>
+                <th className="px-2.5 py-2.5 text-[11px] font-bold uppercase tracking-wider">
+                  Nội dung / Sản phẩm
+                </th>
+                <th className="w-16 px-2 py-2.5 text-center text-[11px] font-bold uppercase tracking-wider">
+                  ĐVT
+                </th>
+                <th className="w-16 px-2 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider">
+                  SL
+                </th>
+                <th className="w-28 px-2.5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider">
+                  Đơn giá
+                </th>
+                <th className="w-32 px-2.5 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider">
+                  Thành tiền
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {invoice.items.map((item, idx) => {
                 const lineTotal = Math.round(item.quantity * item.unitPrice);
                 return (
-                  <tr key={item.id}>
+                  <tr
+                    key={item.id}
+                    className={isCorporate && idx % 2 === 1 ? 'bg-slate-50/50' : undefined}
+                  >
                     <td className="px-2.5 py-3 text-center text-slate-400 tabular-nums">{idx + 1}</td>
                     <td className="px-2.5 py-3 font-medium text-slate-900">
                       {item.name || 'Sản phẩm / Dịch vụ'}
                     </td>
                     <td className="px-2 py-3 text-center text-slate-600">{item.unit || '-'}</td>
-                    <td className="px-2 py-3 text-right font-medium tabular-nums">{item.quantity}</td>
+                    <td className="px-2 py-3 text-right font-medium text-slate-800 tabular-nums">
+                      {item.quantity}
+                    </td>
                     <td className="px-2.5 py-3 text-right text-slate-600 tabular-nums">
                       {formatNumber(item.unitPrice)}
                     </td>
-                    <td className="px-2.5 py-3 text-right font-semibold text-slate-900 tabular-nums">
+                    <td className="px-2.5 py-3 text-right font-semibold text-slate-950 tabular-nums">
                       {formatNumber(lineTotal)}
                     </td>
                   </tr>
@@ -392,19 +470,26 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
         </div>
 
         {/* Bottom Split: VietQR + Totals */}
-        <div className="mt-6 grid grid-cols-1 gap-6 border-t border-slate-200 pt-6 sm:grid-cols-12">
+        <div
+          className={`mt-6 grid grid-cols-1 gap-6 border-t pt-6 sm:grid-cols-12 ${
+            isCorporate ? 'border-slate-300' : 'border-slate-200'
+          }`}
+        >
           {/* Left: VietQR + Note */}
           <div className="sm:col-span-6">
             {invoice.showVietQr && qrDataUrl ? (
-              <div className="flex items-center gap-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+              <div className="flex items-center gap-3.5 rounded-xl border border-emerald-200/90 bg-emerald-50/50 p-3.5">
                 <img
                   src={qrDataUrl}
                   alt="Mã VietQR thanh toán"
-                  className="h-28 w-28 shrink-0 rounded-lg border border-emerald-200 bg-white p-1"
+                  className="h-28 w-28 shrink-0 rounded-lg border border-emerald-200 bg-white p-1 shadow-2xs"
                 />
                 <div className="min-w-0 text-xs">
-                  <div className="inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <div className="inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">
                     VIETQR 24/7
+                  </div>
+                  <div className="mt-1 text-[10px] font-medium text-emerald-800">
+                    Quét QR — Tự động điền đúng số tiền
                   </div>
                   <div className="mt-1.5 font-bold text-slate-900">
                     {bankMeta?.shortName || shop.bank.bankShortName}
@@ -425,8 +510,8 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
             ) : null}
 
             {invoice.note && (
-              <div className="mt-3 text-xs leading-relaxed text-slate-600">
-                <span className="font-semibold text-slate-700">Ghi chú: </span>
+              <div className="mt-3 rounded-lg bg-slate-50/80 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                <span className="font-semibold text-slate-800">Ghi chú: </span>
                 {invoice.note}
               </div>
             )}
@@ -465,23 +550,27 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
               )}
 
               <div
-                className={`flex items-baseline justify-between rounded-xl px-3.5 py-2.5 ${
+                className={`mt-1 flex items-baseline justify-between rounded-xl px-4 py-3 ${
                   isModern
-                    ? 'bg-emerald-600 text-white'
-                    : 'border border-emerald-200 bg-emerald-50 text-emerald-950'
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs'
+                    : isCorporate
+                      ? 'border border-slate-800 bg-slate-900 text-white'
+                      : 'border border-emerald-200 bg-emerald-50/90 text-emerald-950'
                 }`}
               >
-                <span className="text-xs font-bold uppercase tracking-wide">Tổng thanh toán</span>
-                <span className="text-lg font-extrabold">{formatVnd(totals.grandTotal)}</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Tổng thanh toán</span>
+                <span className="text-lg font-extrabold tracking-tight">
+                  {formatVnd(totals.grandTotal)}
+                </span>
               </div>
 
               {totals.paidAmount > 0 && (
-                <div className="space-y-1 pt-1 text-xs">
+                <div className="space-y-1.5 border-t border-slate-100 pt-2 text-xs">
                   <div className="flex justify-between text-emerald-700">
                     <span>Đã thanh toán / Đặt cọc</span>
                     <span className="font-semibold">-{formatVnd(totals.paidAmount)}</span>
                   </div>
-                  <div className="flex justify-between font-bold text-slate-900">
+                  <div className="flex justify-between font-bold text-slate-950">
                     <span>Còn phải thanh toán</span>
                     <span>{formatVnd(totals.remainingDue)}</span>
                   </div>
@@ -495,25 +584,48 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
           </div>
         </div>
 
-        {/* Corporate / Signature block */}
-        {(isCorporate || showSignature) && (
-          <div className="mt-8 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-center text-xs">
+        {/* Dual Signature Block */}
+        {(isCorporate || showShopSig || hasCustomerSig) && (
+          <div className="mt-8 grid grid-cols-2 gap-6 border-t border-slate-200/80 pt-6 text-center text-xs">
             <div>
-              <div className="font-bold uppercase text-slate-700">Khách hàng</div>
-              <div className="text-[11px] italic text-slate-400">(Ký, ghi rõ họ tên)</div>
+              <div className="font-bold uppercase tracking-wide text-slate-800">
+                Khách hàng / Nghiệm thu
+              </div>
+              <div className="mt-0.5 text-[11px] italic text-slate-400">
+                {hasCustomerSig ? '(Đã ký xác nhận)' : '(Ký, ghi rõ họ tên)'}
+              </div>
+              {hasCustomerSig ? (
+                <img
+                  src={invoice.customerSignatureDataUrl}
+                  alt="Chữ ký khách hàng"
+                  className="mx-auto my-1 h-14 w-auto max-w-[160px] object-contain"
+                />
+              ) : (
+                <div className="h-14" />
+              )}
+              {invoice.customer.name && (
+                <div className="font-semibold text-slate-800">{invoice.customer.name}</div>
+              )}
             </div>
             <div>
-              <div className="font-bold uppercase text-slate-700">Người lập phiếu</div>
-              {showSignature ? (
+              <div className="font-bold uppercase tracking-wide text-slate-800">
+                Người lập / Đại diện
+              </div>
+              <div className="mt-0.5 text-[11px] italic text-slate-400">
+                {showShopSig ? '(Đã ký xác nhận)' : '(Ký, ghi rõ họ tên)'}
+              </div>
+              {showShopSig ? (
                 <img
                   src={shop.signatureDataUrl}
                   alt="Chữ ký"
                   className="mx-auto my-1 h-14 w-auto max-w-[160px] object-contain"
                 />
               ) : (
-                <div className="h-12" />
+                <div className="h-14" />
               )}
-              {shop.signerName && <div className="font-semibold text-slate-800">{shop.signerName}</div>}
+              {shop.signerName && (
+                <div className="font-semibold text-slate-800">{shop.signerName}</div>
+              )}
             </div>
           </div>
         )}
@@ -521,9 +633,10 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
 
       {/* Viral Free Footer Watermark (Automatically removed for Pro users) */}
       {!isPro && (
-        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-6 py-2.5 text-[11px] text-slate-500 sm:px-8">
+        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/90 px-6 py-2.5 text-[11px] text-slate-500 sm:px-8">
           <span>
-            Tạo miễn phí trong 30 giây bằng <strong className="text-emerald-700">{OWNER_CONFIG.appName}</strong>
+            Tạo miễn phí trong 30 giây bằng{' '}
+            <strong className="text-emerald-700">{OWNER_CONFIG.appName}</strong>
           </span>
           <span className="font-medium text-slate-400">{OWNER_CONFIG.appDomain}</span>
         </div>
