@@ -161,7 +161,7 @@ try {
     await page.getByRole('button', { name: /Bảo hành 3 tháng/ }).click();
     await page.getByRole('button', { name: /Cọc 50% trước thi công/ }).click();
     await page.getByRole('button', { name: /Bảo hành 3 tháng/ }).click();
-    const noteVal = await page.locator('textarea[placeholder="Cảm ơn quý khách..."]').inputValue();
+    const noteVal = await page.locator('textarea[placeholder="Nhập ghi chú (tùy chọn)"]').inputValue();
     assert.ok(noteVal.includes('Bảo hành 3 tháng'));
     assert.ok(noteVal.includes('Cọc 50% trước thi công'));
     assert.equal(noteVal.split('Bảo hành 3 tháng').length - 1, 1);

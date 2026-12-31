@@ -61,7 +61,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
         bankBin: shop.bank.bankBin,
         accountNumber: shop.bank.accountNumber,
         amount: qrAmount,
-        memo: invoice.qrMemo || `TT ${invoice.code}`,
+        memo: invoice.qrMemo.trim(),
       },
       260,
     )

@@ -233,7 +233,6 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 onChange({
                   ...invoice,
                   code: nextCode,
-                  qrMemo: invoice.qrMemo.startsWith('TT ') ? `TT ${nextCode}` : invoice.qrMemo,
                   updatedAt: new Date().toISOString(),
                 });
               }}
@@ -593,7 +592,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 type="text"
                 value={invoice.qrMemo}
                 onChange={(e) => updateField('qrMemo', e.target.value)}
-                placeholder={`TT ${invoice.code}`}
+                placeholder="Nhập nội dung chuyển khoản (tùy chọn)"
                 className="w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -606,7 +605,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             rows={2}
             value={invoice.note}
             onChange={(e) => updateField('note', e.target.value)}
-            placeholder="Cảm ơn quý khách..."
+            placeholder="Nhập ghi chú (tùy chọn)"
             className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -635,7 +634,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           <div className="mt-3 flex items-center justify-between rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs text-white">
             <span className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amber-400" />
-              Xóa dòng quảng cáo chân hóa đơn & gắn logo shop của bạn
+              Xóa chữ quảng cáo cuối phiếu &amp; gắn logo cửa hàng của bạn
             </span>
             <button
               type="button"

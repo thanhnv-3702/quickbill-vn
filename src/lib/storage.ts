@@ -67,7 +67,7 @@ export function createSampleInvoice(shop: ShopProfile = DEFAULT_SHOP_PROFILE): I
     shippingFee: 0,
     paidAmount: 0,
     note: shop.defaultNote,
-    qrMemo: `TT ${code}`,
+    qrMemo: '',
     showVietQr: true,
     showSignatureBlock: false,
     createdAt: new Date().toISOString(),
@@ -97,6 +97,9 @@ function safeWrite<T>(key: string, value: T): void {
   }
 }
 
+const LEGACY_DEFAULT_NOTE =
+  'Cảm ơn quý khách đã tin tưởng ủng hộ! Vui lòng quét mã VietQR bên cạnh để thanh toán nhanh.';
+
 export function loadShopProfile(): ShopProfile {
   const saved = safeRead<Partial<ShopProfile>>(KEYS.shop, {});
   // Auto-clean legacy v1 fake sample shop profile if it was previously cached
@@ -108,7 +111,12 @@ export function loadShopProfile(): ShopProfile {
     saveShopProfile(DEFAULT_SHOP_PROFILE);
     return DEFAULT_SHOP_PROFILE;
   }
-  return { ...DEFAULT_SHOP_PROFILE, ...saved };
+  const merged = { ...DEFAULT_SHOP_PROFILE, ...saved };
+  if (merged.defaultNote === LEGACY_DEFAULT_NOTE) {
+    merged.defaultNote = '';
+    saveShopProfile(merged);
+  }
+  return merged;
 }
 
 export function saveShopProfile(shop: ShopProfile): void {
