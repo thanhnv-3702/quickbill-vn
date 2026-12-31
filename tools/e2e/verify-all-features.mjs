@@ -121,7 +121,9 @@ try {
     await page.locator('input[placeholder="Nhập tên cửa hàng / công ty"]').fill('ĐIỆN LẠNH THÀNH CÔNG');
     await page.locator('input[placeholder="Nhập số điện thoại / hotline"]').fill('0961 234 680');
     await page.locator('input[placeholder="Nhập tên người lập phiếu"]').fill('Nguyễn Văn Thành');
-    await page.locator('select').first().selectOption('970423'); // TPBank
+    await page.getByLabel('Chọn ngân hàng').click();
+    await page.locator('input[placeholder*="Tìm nhanh: TPBank"]').fill('tpb');
+    await page.getByRole('button', { name: /TPBank/ }).click();
     await page.locator('input[placeholder="Nhập số tài khoản ngân hàng"]').fill('00668814001');
     await page.locator('input[placeholder="TÊN CHỦ TÀI KHOẢN (KHÔNG DẤU)"]').fill('NGUYEN VAN THANH');
     await page.waitForSelector('img[alt="Xem trước VietQR"]');

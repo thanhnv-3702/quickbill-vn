@@ -14,11 +14,12 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { VIETNAM_BANKS, findBankByBin } from '../data/banks';
+import { findBankByBin } from '../data/banks';
 import { exportAllDataJson } from '../lib/storage';
 import { triggerTextDownload } from '../lib/exportInvoice';
 import { renderVietQrDataUrl } from '../lib/vietqr';
 import type { ShopProfile } from '../types/invoice';
+import { BankSelector } from './BankSelector';
 import { SignaturePad } from './SignaturePad';
 
 export interface ShopSettingsTabProps {
@@ -398,18 +399,11 @@ export function ShopSettingsTab({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
             <div className="sm:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-slate-700">Ngân hàng</label>
-              <select
+              <BankSelector
+                valueBin={shop.bank.bankBin}
                 disabled={lockBankAccount}
-                value={shop.bank.bankBin}
-                onChange={(e) => handleBankChange(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
-              >
-                {VIETNAM_BANKS.map((bank) => (
-                  <option key={bank.bin} value={bank.bin}>
-                    {bank.shortName} ({bank.code})
-                  </option>
-                ))}
-              </select>
+                onChange={(bank) => handleBankChange(bank.bin)}
+              />
             </div>
 
             <div>
