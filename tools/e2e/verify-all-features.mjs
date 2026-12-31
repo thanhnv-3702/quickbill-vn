@@ -245,7 +245,7 @@ try {
     await page.locator('nav button', { hasText: 'Cài đặt Shop' }).click();
     const [backupDl] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Sao lưu dữ liệu về máy' }).click(),
+      page.getByRole('button', { name: 'Sao lưu dữ liệu' }).click(),
     ]);
     const bp = path.join(SCRATCH_DIR, 'backup.json');
     await backupDl.saveAs(bp);

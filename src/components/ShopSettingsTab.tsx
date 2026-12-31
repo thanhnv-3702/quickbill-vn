@@ -723,22 +723,22 @@ export function ShopSettingsTab({
           className="hidden"
         />
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
           <button
             type="button"
             onClick={handleExportBackup}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-slate-800 sm:px-4 sm:text-sm"
           >
-            <Download className="h-4 w-4" />
-            <span>Sao lưu dữ liệu về máy</span>
+            <Download className="h-4 w-4 shrink-0" />
+            <span>Sao lưu dữ liệu</span>
           </button>
 
           <button
             type="button"
             onClick={() => backupInputRef.current?.click()}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-50 sm:px-4 sm:text-sm"
           >
-            <Upload className="h-4 w-4" />
+            <Upload className="h-4 w-4 shrink-0" />
             <span>Khôi phục dữ liệu</span>
           </button>
         </div>
