@@ -56,8 +56,14 @@ type ActiveTab = 'editor' | 'history' | 'catalog' | 'settings';
 function nextInvoiceCode(existing: InvoiceRecord[]): string {
   const today = new Date().toISOString().slice(2, 10).replace(/-/g, '');
   const prefix = `HD-${today}-`;
-  const todayCount = existing.filter((i) => i.code.startsWith(prefix)).length;
-  return `${prefix}${String(todayCount + 1).padStart(2, '0')}`;
+  let maxSeq = 0;
+  for (const inv of existing) {
+    if (inv.code.startsWith(prefix)) {
+      const seq = Number.parseInt(inv.code.slice(prefix.length), 10);
+      if (Number.isFinite(seq) && seq > maxSeq) maxSeq = seq;
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(2, '0')}`;
 }
 
 export const App: React.FC = () => {
@@ -115,7 +121,6 @@ export const App: React.FC = () => {
   const handleSaveShop = (next: ShopProfile) => {
     setShop(next);
     saveShopProfile(next);
-    showToast('Đã lưu thông tin cửa hàng & tài khoản VietQR');
   };
 
   const handleSaveProducts = (next: SavedProduct[]) => {
@@ -424,6 +429,23 @@ export const App: React.FC = () => {
       <main className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">
         {activeTab === 'editor' && (
           <div>
+            {/* Sample shop reminder banner so users don't accidentally send the demo bank account */}
+            {shop.bank.accountNumber === '0909123456' && (
+              <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+                <span>
+                  Bạn đang dùng <strong>thông tin cửa hàng &amp; STK mẫu</strong>. Hãy đổi sang ngân
+                  hàng của bạn trước khi gửi hóa đơn cho khách!
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className="shrink-0 rounded-lg bg-amber-600 px-3 py-1 font-bold text-white hover:bg-amber-700"
+                >
+                  Đổi STK ngay
+                </button>
+              </div>
+            )}
+
             {/* Industry Quick Presets */}
             <div className="no-print mb-4 flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-slate-500">Dùng thử mẫu nhanh:</span>

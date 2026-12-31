@@ -27,13 +27,14 @@ export interface HistoryTabProps {
   onOpenUpgrade: (reason?: string) => void;
 }
 
-type StatusFilter = 'all' | 'unpaid' | 'partial' | 'paid';
+type StatusFilter = 'all' | 'unpaid' | 'partial' | 'paid' | 'draft';
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'Tất cả' },
   { value: 'unpaid', label: 'Chưa thanh toán' },
   { value: 'partial', label: 'Đã đặt cọc' },
   { value: 'paid', label: 'Đã thanh toán' },
+  { value: 'draft', label: 'Bản nháp' },
 ];
 
 const DOC_TYPE_LABELS: Record<DocumentType, string> = {

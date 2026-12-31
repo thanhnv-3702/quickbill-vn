@@ -107,7 +107,12 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
 
         <div className="border-b border-dashed border-slate-300 py-3 text-center">
           <div className="text-sm font-bold">{docTitle.vi}</div>
-          <div className="mt-1 flex justify-between text-[11px] text-slate-600">
+          <div className="mt-1 inline-flex">
+            <span className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${statusBadge.className}`}>
+              {statusBadge.label}
+            </span>
+          </div>
+          <div className="mt-1.5 flex justify-between text-[11px] text-slate-600">
             <span>Số: {invoice.code}</span>
             <span>Ngày: {formatDateVi(invoice.issueDate)}</span>
           </div>

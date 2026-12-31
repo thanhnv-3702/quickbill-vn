@@ -310,9 +310,9 @@ export function UpgradeModal({
                 {/* Comparison Checklist */}
                 <div className="overflow-hidden rounded-2xl border border-slate-200">
                   <div className="grid grid-cols-12 bg-slate-50 px-3.5 py-2 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
-                    <div className="col-span-6">Tính năng</div>
+                    <div className="col-span-5">Tính năng</div>
                     <div className="col-span-3 text-center">Miễn phí</div>
-                    <div className="col-span-3 text-center text-emerald-700">Bản Pro</div>
+                    <div className="col-span-4 text-center text-emerald-700">Bản Pro</div>
                   </div>
                   <div className="divide-y divide-slate-100 bg-white">
                     {PRO_FEATURES.map((item) => (
@@ -320,13 +320,13 @@ export function UpgradeModal({
                         key={item.label}
                         className="grid grid-cols-12 items-center px-3.5 py-2.5 text-xs"
                       >
-                        <div className="col-span-6 pr-2 font-medium text-slate-800">
+                        <div className="col-span-5 pr-2 font-medium text-slate-800">
                           {item.label}
                         </div>
                         <div className="col-span-3 text-center text-slate-400">{item.free}</div>
-                        <div className="col-span-3 flex items-center justify-center gap-1 font-semibold text-emerald-700">
+                        <div className="col-span-4 flex items-center justify-center gap-1 font-semibold text-emerald-700">
                           <Check className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{item.pro}</span>
+                          <span>{item.pro}</span>
                         </div>
                       </div>
                     ))}
@@ -390,17 +390,17 @@ export function UpgradeModal({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
-                        <span className="text-slate-500">Nội dung</span>
+                        <span className="shrink-0 text-slate-500">Nội dung</span>
                         <button
                           type="button"
                           onClick={() => handleCopy('memo', UPGRADE_MEMO)}
-                          className="inline-flex items-center gap-1 font-mono font-bold text-emerald-700 hover:text-emerald-800"
+                          className="inline-flex items-center gap-1 text-right font-mono text-[11px] font-bold text-emerald-700 hover:text-emerald-800"
                         >
                           <span>{UPGRADE_MEMO}</span>
                           {copiedField === 'memo' ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                           ) : (
-                            <Copy className="h-3.5 w-3.5 text-slate-400" />
+                            <Copy className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                           )}
                         </button>
                       </div>
@@ -413,7 +413,7 @@ export function UpgradeModal({
                         rel="noopener noreferrer"
                         className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800"
                       >
-                        <MessageCircle className="h-4 w-4 text-emerald-400" />
+                        <MessageCircle className="h-4 w-4 shrink-0 text-emerald-400" />
                         <span>Gửi bill qua Zalo ({OWNER_CONFIG.payment.zaloPhone}) nhận mã ngay</span>
                       </a>
                     )}

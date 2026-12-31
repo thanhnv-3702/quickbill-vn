@@ -199,7 +199,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <select
               value={invoice.status}
               onChange={(e) => updateField('status', e.target.value as PaymentStatus)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2.5 text-xs font-medium focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
             >
               <option value="unpaid">Chưa thanh toán</option>
               <option value="partial">Đã đặt cọc</option>
