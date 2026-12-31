@@ -112,29 +112,21 @@ try {
     await page.screenshot({ path: path.join(SCRATCH_DIR, '01-editor-free.png'), fullPage: false });
   });
 
-  // 3. All 4 Industry Quick Presets
-  await testStep('3. Industry Quick Presets update live preview & totals', async () => {
-    await page.getByRole('button', { name: 'Shop Online' }).click();
-    await page.waitForSelector('text=Chị Nguyễn Lan');
-    await page.waitForSelector('text=1.070.000 đ'); // 2*320k + 450k - 50k + 30k = 1,070,000
-
-    await page.getByRole('button', { name: 'Freelancer / Agency' }).click();
+  // 3. Switch Document Types (Hóa đơn / Báo giá / Biên lai)
+  await testStep('3. Switching document types updates preview title cleanly', async () => {
+    await page.getByRole('button', { name: 'Báo giá', exact: true }).click();
     await page.waitForSelector('text=BẢNG BÁO GIÁ');
-    await page.waitForSelector('text=Công ty TNHH Minh Phát');
-    await page.waitForSelector('text=4.700.000 đ');
 
-    await page.getByRole('button', { name: 'Thợ Điện Lạnh / Sửa chữa' }).click();
-    await page.waitForSelector('text=Anh Hoàng Tuấn');
-    await page.waitForSelector('text=850.000 đ'); // 3*180k + 350k - 40k = 850,000
-
-    await page.getByRole('button', { name: 'Quán Cafe / Bill K80' }).click();
+    await page.getByRole('button', { name: 'Biên lai', exact: true }).click();
     await page.waitForSelector('text=BIÊN LAI THANH TOÁN');
-    await page.waitForSelector('text=209.000 đ'); // 2*45k + 49k + 2*35k = 209,000
+
+    await page.getByRole('button', { name: 'Hóa đơn', exact: true }).click();
+    await page.waitForSelector('text=HÓA ĐƠN BÁN LẺ');
   });
 
   // 4. Live Editor math + Quick Save to Catalog + MST + Due Date
-  await testStep('4. Live Editor add item, quick-save to Catalog, MST, and live math', async () => {
-    await page.getByRole('button', { name: 'Shop Online' }).click();
+  await testStep('4. Live Editor edit customer, add item, quick-save to Catalog, MST, and live math', async () => {
+    await page.locator('input[placeholder*="Chị Lan"]').fill('Chị Nguyễn Lan');
     await page.locator('input[placeholder="031xxxxxxx"]').fill('0312345678');
     await page.waitForSelector('text=MST: 0312345678');
 
@@ -149,11 +141,10 @@ try {
     assert.equal(await itemInputs.count(), 3, 'Should have 3 line items');
     await itemInputs.nth(2).fill('Túi vải Canvas');
     const priceInputs = page.locator('input[step="1000"]');
-    // First 3 step=1000 are item prices; 4th is shippingFee
     await priceInputs.nth(2).fill('100000');
     await page.waitForSelector('text=Túi vải Canvas');
-    // Total was 1,070,000 + 100,000 = 1,170,000
-    await page.waitForSelector('text=1.170.000 đ');
+    // Sample total was 1,600,000 + 100,000 = 1,700,000
+    await page.waitForSelector('text=1.700.000 đ');
   });
 
   // 5. Save Invoice & History Tab workflow
