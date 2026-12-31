@@ -341,13 +341,20 @@ try {
     await page.emulateMedia({ media: 'screen' });
   });
 
-  await testStep('E2E-19', 'Mobile 1-hand UX (390x844): sticky bottom bar, zero horizontal overflow', async () => {
+  await testStep('E2E-19', 'Mobile 1-hand UX (390x844): sticky bottom bar has Preview/Edit toggle, zero overflow', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Soạn nội dung' }).click();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2,
     );
     assert.equal(overflow, false);
+
+    // Tap "Xem trước" right from sticky bottom bar -> switches to Preview & button turns into "Soạn tiếp"
+    await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await page.locator('.print-only-area').waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Soạn tiếp', exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('button', { name: 'Soạn tiếp', exact: true }).click();
+    await page.getByRole('button', { name: 'Xem trước', exact: true }).waitFor({ state: 'visible' });
   });
 
   // E2E-20: Clean error audit
