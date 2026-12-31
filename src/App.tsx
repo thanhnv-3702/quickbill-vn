@@ -835,63 +835,37 @@ export const App: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-4 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextPane = mobilePane === 'edit' ? 'preview' : 'edit';
-                    setMobilePane(nextPane);
-                    setMobileExportOpen(false);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  className={`inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition ${
-                    mobilePane === 'preview'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                      : 'border-slate-300 bg-white text-slate-800 active:bg-slate-100'
-                  }`}
-                >
-                  {mobilePane === 'edit' ? (
-                    <>
-                      <Eye className="h-4 w-4 text-emerald-600" />
-                      <span>Xem trước</span>
-                    </>
-                  ) : (
-                    <>
-                      <Pencil className="h-4 w-4 text-emerald-600" />
-                      <span>Soạn tiếp</span>
-                    </>
-                  )}
-                </button>
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={handleSaveInvoice}
-                  className="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl bg-emerald-600 px-1.5 py-2 text-[11px] font-bold text-white shadow-xs active:bg-emerald-700"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-xs active:bg-emerald-700"
                 >
                   <Save className="h-4 w-4" />
-                  <span>Lưu</span>
+                  Lưu
                 </button>
                 <button
                   type="button"
                   disabled={busyExport}
                   onClick={handleShareZalo}
-                  className="inline-flex flex-col items-center justify-center gap-0.5 rounded-xl bg-sky-600 px-1.5 py-2 text-[11px] font-bold text-white shadow-xs active:bg-sky-700 disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2.5 text-xs font-bold text-white shadow-xs active:bg-sky-700 disabled:opacity-50"
                 >
                   <Share2 className="h-4 w-4" />
-                  <span>Gửi Zalo</span>
+                  Gửi Zalo
                 </button>
                 <button
                   type="button"
                   onClick={() => setMobileExportOpen((prev) => !prev)}
-                  className={`inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-2 text-[11px] font-bold transition ${
+                  className={`inline-flex items-center justify-center gap-1 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                     mobileExportOpen
                       ? 'border-slate-900 bg-slate-900 text-white'
                       : 'border-slate-300 bg-white text-slate-800'
                   }`}
                 >
+                  <span>Xuất / In</span>
                   <ChevronUp
                     className={`h-4 w-4 transition-transform ${mobileExportOpen ? 'rotate-180' : ''}`}
                   />
-                  <span>Xuất / In</span>
                 </button>
               </div>
             </div>
