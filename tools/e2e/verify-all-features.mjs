@@ -245,7 +245,7 @@ try {
     await page.locator('nav button', { hasText: 'Cài đặt Shop' }).click();
     const [backupDl] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Xuất bản sao lưu (.JSON)' }).click(),
+      page.getByRole('button', { name: 'Sao lưu dữ liệu về máy' }).click(),
     ]);
     const bp = path.join(SCRATCH_DIR, 'backup.json');
     await backupDl.saveAs(bp);
@@ -265,10 +265,10 @@ try {
   });
 
   await testStep('E2E-15', 'White-Label tab & Demo Lock STK disables bank inputs', async () => {
-    await page.getByRole('tab', { name: /Chủ tiệm \/ Đội thợ/ }).click();
+    await page.getByRole('tab', { name: /Gói Chủ tiệm \/ Đội thợ/ }).click();
     await page.waitForSelector('text=1.990.000 đ');
     await page.getByRole('button', { name: 'Xem thử chế độ Khóa STK ngay' }).click();
-    await page.waitForSelector('text=Đã khóa cứng bởi Chủ cửa hàng');
+    await page.waitForSelector('text=Đã khóa cứng bởi Chủ tiệm');
     assert.equal(await page.locator('input[placeholder="Nhập số tài khoản ngân hàng"]').isDisabled(), true);
     await page.getByRole('button', { name: 'Tắt xem thử' }).click();
     assert.equal(await page.locator('input[placeholder="Nhập số tài khoản ngân hàng"]').isDisabled(), false);
@@ -277,7 +277,7 @@ try {
   // E2E-14: Pro Activation + Owner Hand-Drawn Signature
   await testStep('E2E-14', 'Reject fake key, activate real Ed25519 Pro, draw Owner Signature & persist', async () => {
     await page.getByRole('button', { name: 'Nâng cấp Pro', exact: true }).click();
-    const textarea = page.locator('textarea[placeholder*="QB1."]');
+    const textarea = page.locator('textarea[placeholder*="Dán mã kích hoạt"]');
     await textarea.fill('QB1.fake.key');
     await page.getByRole('button', { name: 'Kích hoạt Pro' }).click();
     await page.waitForSelector('text=Chữ ký mã bản quyền không đúng độ dài');
@@ -303,7 +303,7 @@ try {
     await page.getByRole('button', { name: 'Hiện đại' }).click();
     const [pngDl] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Tải PNG' }).click(),
+      page.getByRole('button', { name: 'Tải ảnh' }).click(),
     ]);
     const p = path.join(SCRATCH_DIR, 'exported-modern.png');
     await pngDl.saveAs(p);
@@ -319,7 +319,7 @@ try {
     await a4Dl.saveAs(a4P);
     assert.equal(fs.readFileSync(a4P).subarray(0, 5).toString('ascii'), '%PDF-');
 
-    await page.getByRole('button', { name: 'Bill K80 (POS)' }).click();
+    await page.getByRole('button', { name: 'Bill in nhiệt K80' }).click();
     await page.waitForSelector('text=VIETQR THANH TOÁN NHANH');
     const [k80Dl] = await Promise.all([
       page.waitForEvent('download'),

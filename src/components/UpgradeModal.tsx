@@ -39,11 +39,11 @@ type ModalTab = 'pro' | 'whitelabel';
 const UPGRADE_MEMO = 'NANG CAP QUICKBILL PRO';
 
 const PRO_FEATURES: { label: string; free: string; pro: string }[] = [
-  { label: 'Xóa watermark "QuickBill VN"', free: 'Có watermark', pro: 'Sạch đẹp 100%' },
-  { label: 'Gắn Logo & Chữ ký số shop', free: 'Không hỗ trợ', pro: 'Hỗ trợ đầy đủ' },
+  { label: 'Xóa chữ quảng cáo cuối phiếu', free: 'Có dòng quảng cáo', pro: 'Sạch đẹp 100%' },
+  { label: 'Gắn Logo & Chữ ký cửa hàng', free: 'Không hỗ trợ', pro: 'Hỗ trợ đầy đủ' },
   { label: 'Mẫu hóa đơn (gồm Bill K80)', free: 'Mẫu cơ bản', pro: 'Đủ 4 mẫu cao cấp' },
   { label: 'Danh mục Sản phẩm & Khách hàng', free: `Tối đa ${OWNER_CONFIG.freeLimits.maxSavedProducts} mục`, pro: 'Không giới hạn' },
-  { label: 'Xuất báo cáo doanh thu CSV/Excel', free: 'Khóa', pro: 'Xuất không giới hạn' },
+  { label: 'Xuất sổ doanh thu ra Excel', free: 'Khóa', pro: 'Xuất không giới hạn' },
 ];
 
 const WHITE_LABEL_BENEFITS = [
@@ -69,12 +69,12 @@ const WHITE_LABEL_BENEFITS = [
     icon: Crown,
     title: 'Mở Pro trọn đời cho toàn đội',
     description:
-      'Xóa hoàn toàn watermark, đầy đủ 4 mẫu (gồm Bill K80) và ký nghiệm thu trực tiếp.',
+      'Không dính chữ quảng cáo, đầy đủ 4 mẫu (gồm Bill in nhiệt K80) và khung ký nghiệm thu.',
   },
 ] as const;
 
 const PLAN_LABELS: Record<ProLicensePayload['plan'], string> = {
-  lifetime: 'Gói Trọn Đời (Lifetime)',
+  lifetime: 'Gói Trọn Đời',
   yearly: 'Gói Theo Năm',
   monthly: 'Gói Theo Tháng',
 };
@@ -158,7 +158,7 @@ export function UpgradeModal({
 
     const trimmed = licenseInput.trim();
     if (!trimmed) {
-      setActivationError('Vui lòng dán mã bản quyền (bắt đầu bằng QB1.) vào ô bên trên.');
+      setActivationError('Vui lòng dán mã kích hoạt vào ô bên trên.');
       return;
     }
 
@@ -248,7 +248,7 @@ export function UpgradeModal({
                   activeTab === 'whitelabel' ? 'text-emerald-600' : 'text-slate-400'
                 }`}
               />
-              <span>Chủ tiệm / Đội thợ (White-Label)</span>
+              <span>Gói Chủ tiệm / Đội thợ</span>
             </button>
           </div>
         </div>
@@ -278,7 +278,7 @@ export function UpgradeModal({
                   {formatVnd(OWNER_CONFIG.pricing.whiteLabelPrice)}
                 </div>
                 <div className="text-xs font-semibold text-emerald-700">
-                  Phí hosting 0đ/tháng
+                  Không thu phí duy trì hàng tháng
                 </div>
               </div>
             </div>
@@ -463,7 +463,7 @@ export function UpgradeModal({
                 Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Thanh toán 1 lần duy nhất, kích hoạt offline tức thì trên máy của bạn.
+                Trả 1 lần duy nhất, kích hoạt ngay lập tức và dùng mãi mãi trên máy của bạn.
               </p>
             </div>
 
@@ -518,7 +518,7 @@ export function UpgradeModal({
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-500">
-                      <span className="font-medium">Phần mềm POS thu phí tháng:</span>
+                      <span className="font-medium">Phần mềm bán hàng thu phí tháng:</span>
                       <span className="font-bold text-slate-600 line-through">
                         1.800.000đ – 3.600.000đ / năm
                       </span>
@@ -663,7 +663,7 @@ export function UpgradeModal({
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-emerald-600" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  Bước 2: Nhập mã bản quyền Pro (QB1....)
+                  Bước 2: Nhập mã kích hoạt Pro
                 </h3>
               </div>
 
@@ -675,7 +675,7 @@ export function UpgradeModal({
                     setLicenseInput(e.target.value);
                     if (activationError) setActivationError('');
                   }}
-                  placeholder="Dán mã bản quyền bắt đầu bằng QB1. tại đây..."
+                  placeholder="Dán mã kích hoạt bạn nhận qua Zalo vào đây..."
                   className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-mono text-xs text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
                 <button

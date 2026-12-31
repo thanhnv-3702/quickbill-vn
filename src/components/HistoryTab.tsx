@@ -125,7 +125,7 @@ export function HistoryTab({
 
   const handleExportCsv = () => {
     if (!isPro) {
-      onOpenUpgrade('Xuất danh sách hóa đơn & doanh thu ra file Excel/CSV là tính năng dành riêng cho gói Pro.');
+      onOpenUpgrade('Xuất sổ doanh thu ra file Excel là tính năng dành riêng cho gói Pro.');
       return;
     }
     const target = filteredInvoices.length > 0 ? filteredInvoices : invoices;
@@ -194,7 +194,7 @@ export function HistoryTab({
             {kpis.totalCount}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Lưu trữ cục bộ an toàn trên máy
+            Lưu riêng tư ngay trên máy của bạn
           </p>
         </div>
       </div>
@@ -260,7 +260,7 @@ export function HistoryTab({
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Download className="h-4 w-4" />
-              <span>Xuất Excel / CSV</span>
+              <span>Xuất file Excel</span>
               {!isPro && <Crown className="h-3.5 w-3.5 text-amber-300" />}
             </button>
           </div>

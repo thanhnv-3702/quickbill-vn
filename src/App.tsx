@@ -319,9 +319,9 @@ export const App: React.FC = () => {
       const el = await ensurePreviewReady();
       if (!el) return;
       await downloadInvoicePng(el, `${currentInvoice.code || 'hoadon'}.png`);
-      showToast('Đã tải ảnh PNG hóa đơn sắc nét!');
+      showToast('Đã tải ảnh hóa đơn sắc nét!');
     } catch {
-      showToast('Không thể xuất ảnh PNG, vui lòng thử lại.');
+      showToast('Không thể tải ảnh, vui lòng thử lại.');
     } finally {
       setBusyExport(false);
     }
@@ -342,10 +342,10 @@ export const App: React.FC = () => {
       showToast(
         result === 'shared'
           ? 'Đã mở chia sẻ ảnh hóa đơn!'
-          : 'Đã tải ảnh PNG — bạn chỉ cần kéo thả vào Zalo!',
+          : 'Đã tải ảnh hóa đơn — bạn chỉ cần gửi vào Zalo!',
       );
     } catch {
-      showToast('Không thể chia sẻ ảnh, vui lòng dùng nút Tải PNG.');
+      showToast('Không thể chia sẻ ảnh, vui lòng dùng nút Tải ảnh.');
     } finally {
       setBusyExport(false);
     }
@@ -362,10 +362,10 @@ export const App: React.FC = () => {
         showToast('Đã copy ảnh! Dán trực tiếp (Ctrl+V / Cmd+V) vào Zalo ngay.');
       } else {
         await downloadInvoicePng(el, `${currentInvoice.code || 'hoadon'}.png`);
-        showToast('Trình duyệt không hỗ trợ copy ảnh — đã tự tải PNG xuống máy.');
+        showToast('Máy không hỗ trợ copy trực tiếp — đã tự tải ảnh về máy.');
       }
     } catch {
-      showToast('Không thể copy ảnh, hãy dùng nút Tải PNG.');
+      showToast('Không thể copy ảnh, hãy dùng nút Tải ảnh.');
     } finally {
       setBusyExport(false);
     }
@@ -501,7 +501,7 @@ export const App: React.FC = () => {
       const next = !prev;
       if (next) {
         setActiveTab('settings');
-        showToast('Đang xem thử chế độ White-Label: STK ngân hàng đã bị khóa cứng!');
+        showToast('Đang xem thử chế độ Khóa STK cho Chủ tiệm: không thể sửa số tài khoản!');
       } else {
         showToast('Đã tắt chế độ xem thử Khóa STK.');
       }
@@ -530,8 +530,8 @@ export const App: React.FC = () => {
             <span className="inline-flex items-center gap-1.5 font-medium">
               <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-200" />
               <span>
-                Đang xem thử <strong>White-Label Khóa STK</strong> — Nhân viên không thể sửa STK
-                ngân hàng trong Cài đặt Shop.
+                Đang xem thử <strong>chế độ Khóa STK cho Chủ tiệm</strong> — Nhân viên không thể sửa
+                số tài khoản ngân hàng.
               </span>
             </span>
             <div className="flex items-center gap-2">
@@ -714,7 +714,7 @@ export const App: React.FC = () => {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   <Download className="h-4 w-4" />
-                  Tải PNG
+                  Tải ảnh
                 </button>
                 <button
                   type="button"
@@ -813,7 +813,7 @@ export const App: React.FC = () => {
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700"
                   >
                     <Download className="h-4 w-4" />
-                    Tải PNG
+                    Tải ảnh
                   </button>
                   <button
                     type="button"

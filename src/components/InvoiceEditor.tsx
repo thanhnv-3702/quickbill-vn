@@ -43,7 +43,7 @@ const TEMPLATES: Array<{ id: InvoiceTemplateId; label: string; pro: boolean }> =
   { id: 'classic', label: 'Cơ bản', pro: false },
   { id: 'modern', label: 'Hiện đại', pro: true },
   { id: 'corporate', label: 'Doanh nghiệp', pro: true },
-  { id: 'receipt', label: 'Bill K80 (POS)', pro: true },
+  { id: 'receipt', label: 'Bill in nhiệt K80', pro: true },
 ];
 
 const QUICK_NOTE_CHIPS = [
@@ -587,7 +587,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           {invoice.showVietQr && (
             <div className="mt-2.5">
               <label className="mb-1 block text-[11px] font-medium text-emerald-800">
-                Nội dung chuyển khoản (tự động bỏ dấu để app ngân hàng quét chuẩn)
+                Nội dung chuyển khoản (hiện sẵn khi khách quét mã QR)
               </label>
               <input
                 type="text"
@@ -639,7 +639,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => onOpenUpgrade('Xóa watermark & gắn logo thương hiệu riêng với gói Pro!')}
+              onClick={() => onOpenUpgrade('Xóa chữ quảng cáo cuối phiếu & gắn logo cửa hàng với gói Pro!')}
               className="shrink-0 rounded-lg bg-amber-400 px-2.5 py-1 font-bold text-slate-950 hover:bg-amber-300"
             >
               Lên Pro

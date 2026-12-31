@@ -317,7 +317,7 @@ export function CatalogTab({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
-              activeSection === 'products' ? 'Tìm sản phẩm, mã SKU...' : 'Tìm tên, SĐT, địa chỉ...'
+              activeSection === 'products' ? 'Tìm tên sản phẩm, mã hàng...' : 'Tìm tên, SĐT, địa chỉ...'
             }
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
           />
@@ -408,7 +408,7 @@ export function CatalogTab({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-semibold text-slate-700">Mã SKU</label>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">Mã hàng</label>
                 <input
                   type="text"
                   value={prodSku}
@@ -498,7 +498,7 @@ export function CatalogTab({
                         </div>
                         <div className="sm:col-span-4">
                           <label className="mb-1 block text-[11px] font-semibold text-slate-700">
-                            Mã SKU
+                            Mã hàng
                           </label>
                           <input
                             type="text"

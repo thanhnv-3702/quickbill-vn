@@ -31,8 +31,8 @@ export function getEffectiveWhiteLabel(demoLockActive: boolean): WhiteLabelConfi
     return {
       ...WHITE_LABEL_CONFIG,
       enabled: true,
-      brandName: 'ĐIỆN LẠNH MINH TÂM (DEMO)',
-      brandTagline: 'Bản White-Label — Đã khóa cứng STK Chủ tiệm',
+      brandName: 'CỬA HÀNG CỦA BẠN (XEM THỬ)',
+      brandTagline: 'Bản riêng cho Chủ tiệm — Đã khóa cứng STK',
       lockBankAccount: true,
       lockShopProfile: false,
       forcePro: false,

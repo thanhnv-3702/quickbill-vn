@@ -76,7 +76,7 @@ export function ShopSettingsTab({
         bankBin: bin,
         accountNumber: account,
         amount: 100000,
-        memo: 'TEST VIETQR',
+        memo: 'QUET THU QR',
       },
       180,
     )
@@ -162,7 +162,7 @@ export function ShopSettingsTab({
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      setUploadError('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WEBP).');
+      setUploadError('Vui lòng chọn tệp hình ảnh hợp lệ.');
       return;
     }
 
@@ -214,7 +214,7 @@ export function ShopSettingsTab({
       } catch {
         setBackupMessage({
           type: 'error',
-          text: 'Tệp sao lưu JSON không hợp lệ hoặc bị hỏng. Vui lòng kiểm tra lại.',
+          text: 'File sao lưu không hợp lệ hoặc bị lỗi. Vui lòng kiểm tra lại.',
         });
       }
     };
@@ -233,7 +233,7 @@ export function ShopSettingsTab({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-800">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          <span>Mọi thay đổi được tự động lưu ngay lập tức vào trình duyệt của bạn.</span>
+          <span>Mọi thay đổi được tự động lưu ngay trên thiết bị của bạn.</span>
         </div>
       </div>
 
@@ -380,7 +380,7 @@ export function ShopSettingsTab({
           <div>
             <h2 className="text-base font-bold text-slate-900">Tài khoản ngân hàng nhận tiền (VietQR)</h2>
             <p className="text-xs text-slate-500">
-              Tự động sinh mã VietQR chuẩn NAPAS 247 điền sẵn số tiền &amp; nội dung chuyển khoản.
+              Tự động tạo mã QR chuyển khoản điền sẵn số tiền — quét được bằng mọi ứng dụng ngân hàng.
             </p>
           </div>
         </div>
@@ -389,7 +389,7 @@ export function ShopSettingsTab({
           <div className="mb-5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
             <span>
-              Đã khóa cứng bởi Chủ cửa hàng (White-Label) — Nhân viên không thể đổi STK nhận tiền
+              Đã khóa cứng bởi Chủ tiệm — Nhân viên không thể đổi số tài khoản nhận tiền
             </span>
           </div>
         )}
@@ -477,7 +477,7 @@ export function ShopSettingsTab({
                   </p>
                 )}
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Quét thử app ngân hàng: 100.000 đ · TEST VIETQR
+                  Quét thử bằng app ngân hàng: 100.000 đ · QUET THU QR
                 </p>
               </>
             ) : (
@@ -502,7 +502,7 @@ export function ShopSettingsTab({
             <div>
               <h2 className="text-base font-bold text-slate-900">Logo thương hiệu &amp; Chữ ký số</h2>
               <p className="text-xs text-slate-500">
-                Tăng độ uy tín chuyên nghiệp trên từng hóa đơn gửi khách (ảnh PNG/JPG tối đa 500KB).
+                Hiển thị logo và chữ ký riêng trên từng phiếu gửi khách (ảnh dung lượng dưới 500KB).
               </p>
             </div>
           </div>
@@ -668,7 +668,7 @@ export function ShopSettingsTab({
                 <PenTool className="h-6 w-6 text-slate-400" />
                 <span className="text-xs font-medium text-slate-500">
                   {isPro
-                    ? 'Ký tay trực tiếp hoặc tải ảnh chữ ký PNG (tối đa 500KB)'
+                    ? 'Ký tay trực tiếp hoặc chọn ảnh chữ ký sẵn có (dưới 500KB)'
                     : 'Nâng cấp Pro để ký tay hoặc tải lên Chữ ký'}
                 </span>
                 <div className="flex flex-wrap items-center justify-center gap-2">
@@ -710,8 +710,7 @@ export function ShopSettingsTab({
           <div>
             <h2 className="text-base font-bold text-slate-900">Sao lưu &amp; Khôi phục dữ liệu</h2>
             <p className="text-xs text-slate-500">
-              Xuất toàn bộ hóa đơn, danh mục và cài đặt shop sang tệp JSON để chuyển máy hoặc lưu trữ
-              an toàn.
+              Lưu lại toàn bộ hóa đơn, danh mục và thông tin cửa hàng về máy để phòng mất dữ liệu hoặc chuyển sang máy khác.
             </p>
           </div>
         </div>
@@ -731,7 +730,7 @@ export function ShopSettingsTab({
             className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800"
           >
             <Download className="h-4 w-4" />
-            <span>Xuất bản sao lưu (.JSON)</span>
+            <span>Sao lưu dữ liệu về máy</span>
           </button>
 
           <button
@@ -740,7 +739,7 @@ export function ShopSettingsTab({
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <Upload className="h-4 w-4" />
-            <span>Nhập tệp sao lưu (.JSON)</span>
+            <span>Khôi phục dữ liệu</span>
           </button>
         </div>
 
