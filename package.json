@@ -1,0 +1,35 @@
+{
+  "name": "quickbill-vn",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "QuickBill VN — Web App tạo Hóa đơn & Báo giá nhanh kèm VietQR",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "license:keygen": "node tools/license-cli/keygen.mjs",
+    "license:create": "node tools/license-cli/issue.mjs"
+  },
+  "dependencies": {
+    "html-to-image": "^2.3.99",
+    "lucide-react": "^1.97.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tweetnacl": "^1.0.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

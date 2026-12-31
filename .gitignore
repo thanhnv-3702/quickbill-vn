@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+tools/license-cli/private.key
+tools/license-cli/issued-licenses.log.jsonl

@@ -1,0 +1,18 @@
+{
+  "name": "QuickBill VN — Hóa Đơn & Báo Giá VietQR",
+  "short_name": "QuickBill VN",
+  "description": "Tạo hóa đơn bán lẻ, báo giá nhanh kèm mã VietQR chuyển khoản tự động",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#059669",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
