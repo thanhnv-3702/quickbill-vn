@@ -84,6 +84,85 @@ export async function downloadInvoicePdf(
   pdf.save(safeName);
 }
 
+/**
+ * Prints the rendered invoice inside an isolated hidden iframe as a high-res image.
+ * Prevents blank pages caused by responsive breakpoints (<1024px) and ensures full colors
+ * even when Chrome's "Background graphics" print option is unchecked.
+ */
+export async function printInvoiceElement(
+  element: HTMLElement,
+  title: string,
+  isThermalReceipt = false,
+): Promise<void> {
+  const dataUrl = await exportElementToPngDataUrl(element);
+
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const cleanup = () => {
+    if (iframe.parentNode) {
+      iframe.parentNode.removeChild(iframe);
+    }
+  };
+
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  const win = iframe.contentWindow;
+  if (!doc || !win) {
+    cleanup();
+    window.print();
+    return;
+  }
+
+  const pageCss = isThermalReceipt
+    ? '@page { size: 80mm auto; margin: 2mm; } img { width: 76mm; max-width: 100%; }'
+    : '@page { size: A4 portrait; margin: 8mm; } img { width: 100%; max-width: 194mm; max-height: 280mm; object-fit: contain; }';
+
+  const safeTitle = title.replace(/[<>&"]/g, '');
+
+  doc.open();
+  doc.write(`<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>${safeTitle}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: #ffffff; width: 100%; }
+    ${pageCss}
+    body { display: flex; justify-content: center; align-items: flex-start; }
+    img { display: block; height: auto; }
+  </style>
+</head>
+<body>
+  <img id="invoice-print-img" src="${dataUrl}" alt="${safeTitle}" />
+</body>
+</html>`);
+  doc.close();
+
+  await new Promise<void>((resolve) => {
+    const img = doc.getElementById('invoice-print-img') as HTMLImageElement | null;
+    if (!img || img.complete) {
+      resolve();
+      return;
+    }
+    img.onload = () => resolve();
+    img.onerror = () => resolve();
+    setTimeout(resolve, 1500);
+  });
+
+  win.onafterprint = cleanup;
+  setTimeout(cleanup, 60000);
+  win.focus();
+  win.print();
+}
+
 export async function shareInvoicePng(
   element: HTMLElement,
   fileName: string,

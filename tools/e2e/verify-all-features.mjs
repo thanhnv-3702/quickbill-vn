@@ -386,8 +386,61 @@ try {
     await page.screenshot({ path: path.join(SCRATCH_DIR, '05-mobile-preview.png') });
   });
 
-  // 14. Persistence across reload + Deactivate Pro
-  await testStep('14. Pro license persists across reload & deactivates cleanly', async () => {
+  // 14. Narrow viewport (800px < lg) print & PDF while on "Soạn nội dung" tab (regression test for blank print page!)
+  await testStep('14. Narrow window (800px) on Edit tab: Ctrl+P, In (iframe), and Tải PDF never blank', async () => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.getByRole('button', { name: 'Soạn nội dung' }).click();
+
+    // Check Ctrl+P (@media print) renders visible preview even while on Edit tab
+    await page.emulateMedia({ media: 'print' });
+    const printRect = await page.locator('.print-only-area').boundingBox();
+    assert.ok(printRect && printRect.width > 400 && printRect.height > 400, `Print preview is blank/collapsed: ${JSON.stringify(printRect)}`);
+    await page.emulateMedia({ media: 'screen' });
+
+    // Click "Tải PDF" while on Edit tab at 800px -> must auto-reveal preview & download valid PDF
+    const [narrowPdf] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Tải PDF' }).click(),
+    ]);
+    const narrowPdfPath = path.join(SCRATCH_DIR, 'narrow-800px-export.pdf');
+    await narrowPdf.saveAs(narrowPdfPath);
+    const narrowBuf = fs.readFileSync(narrowPdfPath);
+    assert.ok(narrowBuf.length > 20000, `Narrow-window PDF too small: ${narrowBuf.length}`);
+    assert.equal(narrowBuf.subarray(0, 5).toString('ascii'), '%PDF-');
+
+    // Switch back to Edit tab, stub iframe.contentWindow.print, click "In" -> verify print iframe image is non-blank!
+    await page.getByRole('button', { name: 'Soạn nội dung' }).click();
+    await page.evaluate(() => {
+      window.__printedImgSize = null;
+      const origAppend = document.body.appendChild.bind(document.body);
+      document.body.appendChild = (node) => {
+        const res = origAppend(node);
+        if (node && node.tagName === 'IFRAME') {
+          const checkPrint = () => {
+            if (node.contentWindow) {
+              node.contentWindow.print = () => {
+                const img = node.contentDocument?.getElementById('invoice-print-img');
+                window.__printedImgSize = img
+                  ? { w: img.naturalWidth, h: img.naturalHeight, hasData: img.src.startsWith('data:image/png') }
+                  : null;
+              };
+            }
+          };
+          setTimeout(checkPrint, 0);
+          checkPrint();
+        }
+        return res;
+      };
+    });
+    await page.getByRole('button', { name: 'In', exact: true }).click();
+    await page.waitForFunction(() => window.__printedImgSize !== null, null, { timeout: 10000 });
+    const printedImg = await page.evaluate(() => window.__printedImgSize);
+    assert.ok(printedImg && printedImg.hasData && printedImg.w > 800 && printedImg.h > 800, `Print iframe image invalid: ${JSON.stringify(printedImg)}`);
+    console.log(`   ↳ Narrow 800px Print iframe image verified: ${printedImg.w}x${printedImg.h}px`);
+  });
+
+  // 15. Persistence across reload + Deactivate Pro
+  await testStep('15. Pro license persists across reload & deactivates cleanly', async () => {
     await page.setViewportSize({ width: 1440, height: 960 });
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('text=Bản quyền Pro');

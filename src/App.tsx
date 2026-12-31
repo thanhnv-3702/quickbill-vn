@@ -27,6 +27,7 @@ import {
   copyInvoiceImageToClipboard,
   downloadInvoicePdf,
   downloadInvoicePng,
+  printInvoiceElement,
   shareInvoicePng,
 } from './lib/exportInvoice';
 import { verifyLicenseKey } from './lib/license';
@@ -252,9 +253,12 @@ export const App: React.FC = () => {
   };
 
   const ensurePreviewReady = async (): Promise<HTMLDivElement | null> => {
-    if (previewRef.current) return previewRef.current;
+    const el = previewRef.current;
+    if (el && el.offsetWidth > 0 && el.offsetHeight > 0) {
+      return el;
+    }
     setMobilePane('preview');
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 220));
     return previewRef.current;
   };
 
@@ -330,8 +334,17 @@ export const App: React.FC = () => {
   };
 
   const handlePrintDirect = async () => {
-    await ensurePreviewReady();
-    window.print();
+    setBusyExport(true);
+    try {
+      const el = await ensurePreviewReady();
+      if (!el) return;
+      const isReceipt = isPro && currentInvoice.template === 'receipt';
+      await printInvoiceElement(el, `QuickBill - ${currentInvoice.code || 'HoaDon'}`, isReceipt);
+    } catch {
+      window.print();
+    } finally {
+      setBusyExport(false);
+    }
   };
 
   const handleOpenCatalog = (section: 'products' | 'customers') => {
@@ -713,7 +726,11 @@ export const App: React.FC = () => {
                 />
               </div>
 
-              <div className={`print-reset-layout lg:col-span-7 ${mobilePane === 'edit' ? 'hidden lg:block' : ''}`}>
+              <div
+                className={`print-reset-layout lg:col-span-7 ${
+                  mobilePane === 'edit' ? 'hidden lg:block print:!block' : ''
+                }`}
+              >
                 <div className="print-reset-layout lg:sticky lg:top-24">
                   <InvoicePreview
                     invoice={currentInvoice}
