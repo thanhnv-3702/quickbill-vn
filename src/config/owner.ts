@@ -15,16 +15,15 @@ export const OWNER_CONFIG = {
 
   /**
    * THÔNG TIN NHẬN TIỀN NÂNG CẤP PRO (VietQR hiển thị trong màn Nâng cấp Pro)
-   * Để trống mặc định để tránh rủi ro khách chuyển nhầm vào STK mẫu.
-   * Tra mã BIN ngân hàng trong src/data/banks.ts (VD: VCB=970436, TCB=970407, MB=970422, ACB=970416)
+   * Tra mã BIN ngân hàng trong src/data/banks.ts (TPBank = 970423)
    */
   payment: {
-    bankBin: '',
-    bankShortName: '',
-    accountNumber: '',
-    accountName: '',
-    zaloPhone: '',
-    zaloUrl: '',
+    bankBin: '970423',
+    bankShortName: 'TPBank',
+    accountNumber: '00668814001',
+    accountName: 'NGUYEN VAN THANH',
+    zaloPhone: '0961 234 680',
+    zaloUrl: 'https://zalo.me/0961234680',
   },
 
   /** Bảng giá bán gói Pro (VNĐ) */

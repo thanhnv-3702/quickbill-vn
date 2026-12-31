@@ -120,7 +120,7 @@ Mình làm gọn lại thành công cụ web chạy thẳng trên điện thoạ
 Link dùng thử miễn phí mình để dưới bình luận để bài đỡ bị bóp tương tác nhé. Anh/chị dùng thử thấy cần thêm tính năng gì cứ góp ý giúp mình cải thiện thêm ạ!
 ```
 
-*(Lưu ý: Đăng bài kèm **1–2 ảnh chụp màn hình thật** mẫu hóa đơn có mã VietQR sắc nét. Đợi 1–2 phút rồi mới thả link ở bình luận đầu tiên kèm dòng: "Link dùng miễn phí tại đây ạ: [Link web của bạn]".)*
+*(Lưu ý: Đăng bài kèm **1–2 ảnh chụp màn hình thật** mẫu hóa đơn có mã VietQR sắc nét. Đợi 1–2 phút rồi mới thả link ở bình luận đầu tiên kèm dòng: "Link dùng miễn phí tại đây ạ: https://thanhnv-3702.github.io/quickbill-vn/".)*
 
 #### Mẫu B — Dành cho Group Freelancer, Thợ điện lạnh/sửa chữa, Nội thất/Thi công, Kế toán nội bộ
 
@@ -167,7 +167,7 @@ Gói QuickBill Pro hiện đang có ưu đãi mở bán là 99.000đ — thanh t
 ✅ Lưu không giới hạn danh mục sản phẩm & khách hàng quen
 ✅ Mở khóa đầy đủ mẫu hóa đơn / báo giá chuyên nghiệp
 
-Để kích hoạt, anh/chị chỉ cần quét mã VietQR ngay trong mục "Nâng cấp Pro" trên web (hoặc chuyển khoản 99.000đ tới STK [STK CỦA BẠN] - [NGÂN HÀNG] - [TÊN CHỦ TK], nội dung: PRO [SĐT của anh/chị]).
+Để kích hoạt, anh/chị chỉ cần quét mã VietQR ngay trong mục "Nâng cấp Pro" trên web (hoặc chuyển khoản 99.000đ tới STK 00668814001 - TPBank - NGUYEN VAN THANH, nội dung: PRO [SĐT của anh/chị]).
 
 Chuyển xong anh/chị gửi ảnh biên lai qua đây, em cấp mã kích hoạt ngay trong 1–2 phút ạ!
 ```
