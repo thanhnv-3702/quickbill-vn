@@ -16,22 +16,22 @@ const KEYS = {
 } as const;
 
 export const DEFAULT_SHOP_PROFILE: ShopProfile = {
-  name: 'CỬA HÀNG MINH ANH STUDIO',
-  tagline: 'Thiết kế & Dịch vụ Chuyên nghiệp',
-  phone: '0909 123 456',
-  email: 'lienhe@minhanhstudio.vn',
-  address: '128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
+  name: '',
+  tagline: '',
+  phone: '',
+  email: '',
+  address: '',
   taxCode: '',
   website: '',
   logoDataUrl: '',
   signatureDataUrl: '',
-  signerName: 'Nguyễn Minh Anh',
-  defaultNote: 'Cảm ơn quý khách đã tin tưởng ủng hộ! Vui lòng quét mã VietQR bên cạnh để thanh toán nhanh.',
+  signerName: '',
+  defaultNote: '',
   bank: {
-    bankBin: '970422',
-    bankShortName: 'MBBank',
-    accountNumber: '0909123456',
-    accountName: 'NGUYEN MINH ANH',
+    bankBin: '970436',
+    bankShortName: 'Vietcombank',
+    accountNumber: '',
+    accountName: '',
   },
 };
 
@@ -48,34 +48,28 @@ export function createSampleInvoice(shop: ShopProfile = DEFAULT_SHOP_PROFILE): I
     dueDate: due,
     status: 'unpaid',
     customer: {
-      name: 'Chị Trần Thu Hà',
-      phone: '0912 888 999',
-      address: '45 Lê Lợi, Quận 1, TP. HCM',
+      name: '',
+      phone: '',
+      address: '',
     },
     items: [
       {
         id: 'item_1',
-        name: 'Gói thiết kế Bộ nhận diện & Banner quảng cáo',
-        unit: 'Gói',
+        name: '',
+        unit: 'Cái',
         quantity: 1,
-        unitPrice: 1200000,
-      },
-      {
-        id: 'item_2',
-        name: 'Chỉnh sửa ảnh sản phẩm cao cấp (10 tấm)',
-        unit: 'Bộ',
-        quantity: 2,
-        unitPrice: 250000,
+        unitPrice: 0,
       },
     ],
     discountType: 'fixed',
-    discountValue: 100000,
+    discountValue: 0,
     taxPercent: 0,
     shippingFee: 0,
     paidAmount: 0,
     note: shop.defaultNote,
     qrMemo: `TT ${code}`,
     showVietQr: true,
+    showSignatureBlock: false,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
@@ -104,7 +98,17 @@ function safeWrite<T>(key: string, value: T): void {
 }
 
 export function loadShopProfile(): ShopProfile {
-  return { ...DEFAULT_SHOP_PROFILE, ...safeRead<Partial<ShopProfile>>(KEYS.shop, {}) };
+  const saved = safeRead<Partial<ShopProfile>>(KEYS.shop, {});
+  // Auto-clean legacy v1 fake sample shop profile if it was previously cached
+  if (
+    saved.name === 'CỬA HÀNG MINH ANH STUDIO' &&
+    saved.phone === '0909 123 456' &&
+    saved.bank?.accountNumber === '0909123456'
+  ) {
+    saveShopProfile(DEFAULT_SHOP_PROFILE);
+    return DEFAULT_SHOP_PROFILE;
+  }
+  return { ...DEFAULT_SHOP_PROFILE, ...saved };
 }
 
 export function saveShopProfile(shop: ShopProfile): void {

@@ -47,6 +47,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
   const showLogo = isPro && Boolean(shop.logoDataUrl);
   const hasCustomerSig = Boolean(invoice.customerSignatureDataUrl);
   const showShopSig = isPro && Boolean(shop.signatureDataUrl);
+  const showSignatureArea = Boolean(invoice.showSignatureBlock) || hasCustomerSig || showShopSig;
 
   useEffect(() => {
     let active = true;
@@ -234,16 +235,20 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
           </div>
         )}
 
-        {hasCustomerSig && (
+        {showSignatureArea && (
           <div className="border-t border-dashed border-slate-300 py-2.5 text-center">
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
-              Xác nhận nghiệm thu
+              Xác nhận nghiệm thu / Khách hàng ký
             </div>
-            <img
-              src={invoice.customerSignatureDataUrl}
-              alt="Chữ ký khách hàng"
-              className="mx-auto my-1 h-12 w-auto max-w-[150px] object-contain"
-            />
+            {hasCustomerSig ? (
+              <img
+                src={invoice.customerSignatureDataUrl}
+                alt="Chữ ký khách hàng"
+                className="mx-auto my-1 h-12 w-auto max-w-[150px] object-contain"
+              />
+            ) : (
+              <div className="my-2 h-14 rounded border border-dashed border-slate-200" />
+            )}
             {invoice.customer.name && (
               <div className="text-[11px] font-semibold text-slate-800">{invoice.customer.name}</div>
             )}
@@ -585,7 +590,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
         </div>
 
         {/* Dual Signature Block */}
-        {(isCorporate || showShopSig || hasCustomerSig) && (
+        {(isCorporate || showSignatureArea) && (
           <div className="mt-8 grid grid-cols-2 gap-6 border-t border-slate-200/80 pt-6 text-center text-xs">
             <div>
               <div className="font-bold uppercase tracking-wide text-slate-800">
@@ -601,7 +606,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
                   className="mx-auto my-1 h-14 w-auto max-w-[160px] object-contain"
                 />
               ) : (
-                <div className="h-14" />
+                <div className="h-16" />
               )}
               {invoice.customer.name && (
                 <div className="font-semibold text-slate-800">{invoice.customer.name}</div>
@@ -621,7 +626,7 @@ export const InvoicePreview: React.FC<InvoicePreviewProps> = ({
                   className="mx-auto my-1 h-14 w-auto max-w-[160px] object-contain"
                 />
               ) : (
-                <div className="h-14" />
+                <div className="h-16" />
               )}
               {shop.signerName && (
                 <div className="font-semibold text-slate-800">{shop.signerName}</div>

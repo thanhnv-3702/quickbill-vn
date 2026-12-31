@@ -63,6 +63,8 @@ export interface InvoiceRecord {
   note: string;
   qrMemo: string;
   showVietQr: boolean;
+  /** Show blank signature area on invoice/receipt for signing on paper after printing */
+  showSignatureBlock?: boolean;
   /** Optional customer hand-drawn acceptance signature (PNG DataURL) */
   customerSignatureDataUrl?: string;
   createdAt: string;

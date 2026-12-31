@@ -376,7 +376,7 @@ export function CatalogTab({
                   type="text"
                   value={prodName}
                   onChange={(e) => setProdName(e.target.value)}
-                  placeholder="VD: Thiết kế banner quảng cáo"
+                  placeholder="Nhập tên sản phẩm hoặc dịch vụ"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>
@@ -402,7 +402,7 @@ export function CatalogTab({
                   step={1000}
                   value={prodPrice}
                   onChange={(e) => setProdPrice(e.target.value)}
-                  placeholder="250000"
+                  placeholder="Nhập đơn giá"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>
@@ -413,7 +413,7 @@ export function CatalogTab({
                   type="text"
                   value={prodSku}
                   onChange={(e) => setProdSku(e.target.value)}
-                  placeholder="SP-01"
+                  placeholder="Mã SP (tùy chọn)"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>
@@ -642,7 +642,7 @@ export function CatalogTab({
                   type="text"
                   value={custName}
                   onChange={(e) => setCustName(e.target.value)}
-                  placeholder="VD: Chị Nguyễn Lan Anh"
+                  placeholder="Nhập tên khách hàng hoặc công ty"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>
@@ -655,7 +655,7 @@ export function CatalogTab({
                   type="text"
                   value={custPhone}
                   onChange={(e) => setCustPhone(e.target.value)}
-                  placeholder="0909 888 777"
+                  placeholder="Nhập số điện thoại"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>
@@ -666,7 +666,7 @@ export function CatalogTab({
                   type="text"
                   value={custAddress}
                   onChange={(e) => setCustAddress(e.target.value)}
-                  placeholder="Quận 1, TP. Hồ Chí Minh"
+                  placeholder="Nhập địa chỉ"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>
@@ -679,7 +679,7 @@ export function CatalogTab({
                   type="text"
                   value={custTaxCode}
                   onChange={(e) => setCustTaxCode(e.target.value)}
-                  placeholder="031xxxxxxx"
+                  placeholder="Nhập mã số thuế"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none"
                 />
               </div>

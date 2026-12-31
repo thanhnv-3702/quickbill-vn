@@ -270,7 +270,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.name}
               onChange={(e) => updateField('name', e.target.value)}
-              placeholder="CỬA HÀNG MINH ANH STUDIO"
+              placeholder="Nhập tên cửa hàng / công ty"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -284,7 +284,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.tagline}
               onChange={(e) => updateField('tagline', e.target.value)}
-              placeholder="Thiết kế & Dịch vụ Chuyên nghiệp"
+              placeholder="Nhập mô tả ngắn / ngành nghề"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -298,7 +298,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.phone}
               onChange={(e) => updateField('phone', e.target.value)}
-              placeholder="0909 123 456"
+              placeholder="Nhập số điện thoại / hotline"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -310,7 +310,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.email}
               onChange={(e) => updateField('email', e.target.value)}
-              placeholder="lienhe@shopcuaban.vn"
+              placeholder="Nhập email liên hệ"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -322,7 +322,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.address}
               onChange={(e) => updateField('address', e.target.value)}
-              placeholder="128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh"
+              placeholder="Nhập địa chỉ cửa hàng"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -336,7 +336,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.taxCode}
               onChange={(e) => updateField('taxCode', e.target.value)}
-              placeholder="031xxxxxxx"
+              placeholder="Nhập mã số thuế"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -350,7 +350,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.signerName}
               onChange={(e) => updateField('signerName', e.target.value)}
-              placeholder="Nguyễn Minh Anh"
+              placeholder="Nhập tên người lập phiếu"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -364,7 +364,7 @@ export function ShopSettingsTab({
               disabled={lockShopProfile}
               value={shop.defaultNote}
               onChange={(e) => updateField('defaultNote', e.target.value)}
-              placeholder="Cảm ơn quý khách đã tin tưởng ủng hộ!"
+              placeholder="Nhập ghi chú mặc định (nếu có)"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             />
           </div>
@@ -419,7 +419,7 @@ export function ShopSettingsTab({
                 disabled={lockBankAccount}
                 value={shop.bank.accountNumber}
                 onChange={(e) => updateBankField('accountNumber', e.target.value.replace(/\s+/g, ''))}
-                placeholder="0909123456"
+                placeholder="Nhập số tài khoản ngân hàng"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
@@ -445,7 +445,7 @@ export function ShopSettingsTab({
                 disabled={lockBankAccount}
                 value={shop.bank.accountName}
                 onChange={(e) => updateBankField('accountName', e.target.value.toUpperCase())}
-                placeholder="NGUYEN MINH ANH"
+                placeholder="TÊN CHỦ TÀI KHOẢN (KHÔNG DẤU)"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm uppercase text-slate-900 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>

@@ -651,18 +651,18 @@ export const App: React.FC = () => {
       <main className="print-reset-layout mx-auto max-w-7xl px-4 pt-4 sm:px-6 sm:pt-5">
         {activeTab === 'editor' && (
           <div>
-            {/* Compact sample shop reminder banner */}
-            {!whiteLabel.lockBankAccount && shop.bank.accountNumber === '0909123456' && (
+            {/* Compact setup bank reminder banner when no STK configured yet */}
+            {!whiteLabel.lockBankAccount && !shop.bank.accountNumber.trim() && (
               <div className="no-print mb-3 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 sm:mb-4 sm:rounded-2xl sm:px-4 sm:py-2.5 sm:text-xs">
                 <span>
-                  Đang dùng <strong>STK mẫu</strong> — đổi sang tài khoản của bạn trước khi gửi khách.
+                  Chưa có <strong>số tài khoản ngân hàng</strong> — thiết lập 1 lần để tự động tạo mã VietQR trên phiếu.
                 </span>
                 <button
                   type="button"
                   onClick={() => setActiveTab('settings')}
                   className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700 sm:px-3"
                 >
-                  Đổi STK ngay
+                  Cài đặt STK
                 </button>
               </div>
             )}

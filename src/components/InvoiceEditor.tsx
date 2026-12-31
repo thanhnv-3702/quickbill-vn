@@ -338,7 +338,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <label className="mb-1 block text-xs font-medium text-slate-600">Tên khách hàng</label>
             <input
               type="text"
-              placeholder="VD: Chị Lan / Công ty ABC"
+              placeholder="Nhập tên khách hàng hoặc công ty"
               value={invoice.customer.name}
               onChange={(e) => updateCustomer({ name: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
@@ -348,7 +348,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <label className="mb-1 block text-xs font-medium text-slate-600">Số điện thoại</label>
             <input
               type="tel"
-              placeholder="09xx xxx xxx"
+              placeholder="Nhập số điện thoại"
               value={invoice.customer.phone}
               onChange={(e) => updateCustomer({ phone: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
@@ -358,7 +358,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <label className="mb-1 block text-xs font-medium text-slate-600">Địa chỉ</label>
             <input
               type="text"
-              placeholder="Số nhà, đường, quận/huyện..."
+              placeholder="Nhập địa chỉ"
               value={invoice.customer.address}
               onChange={(e) => updateCustomer({ address: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
@@ -368,7 +368,7 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             <label className="mb-1 block text-xs font-medium text-slate-600">Mã số thuế (tùy chọn)</label>
             <input
               type="text"
-              placeholder="031xxxxxxx"
+              placeholder="Nhập mã số thuế"
               value={invoice.customer.taxCode ?? ''}
               onChange={(e) => updateCustomer({ taxCode: e.target.value })}
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100"
@@ -648,15 +648,15 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         )}
       </section>
 
-      {/* Customer Hand-Drawn Acceptance Signature (Available in both Free & Pro) */}
+      {/* Section 5: Signature Block (Blank for print OR optional hand-drawn on screen) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-slate-900">5. Khách hàng ký nghiệm thu trực tiếp</h3>
+            <h3 className="text-sm font-bold text-slate-900">5. Khu vực chữ ký &amp; nghiệm thu</h3>
             {invoice.customerSignatureDataUrl && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
                 <Check className="h-2.5 w-2.5" />
-                Đã ký
+                Đã ký tay
               </span>
             )}
           </div>
@@ -666,14 +666,35 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
           >
             <PenTool className="h-3.5 w-3.5 text-emerald-600" />
-            <span>{showSignPad ? 'Đóng bảng ký' : 'Mở bảng ký nghiệm thu'}</span>
+            <span>{showSignPad ? 'Đóng bảng ký tay' : 'Ký tay ngay trên màn hình'}</span>
             {showSignPad ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
           </button>
         </div>
 
+        <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 transition hover:border-emerald-300">
+          <span className="text-xs font-semibold text-slate-800">
+            Hiện khung chữ ký trống trên phiếu{' '}
+            <span className="font-normal text-slate-500">(in ra cho khách ký bút sau)</span>
+          </span>
+          <input
+            type="checkbox"
+            checked={Boolean(invoice.showSignatureBlock || invoice.customerSignatureDataUrl)}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              onChange({
+                ...invoice,
+                showSignatureBlock: checked,
+                customerSignatureDataUrl: checked ? invoice.customerSignatureDataUrl : '',
+                updatedAt: new Date().toISOString(),
+              });
+            }}
+            className="h-4 w-4 shrink-0 accent-emerald-600"
+          />
+        </label>
+
         {invoice.customerSignatureDataUrl && (
           <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3 py-2">
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white p-1">
                 <img
                   src={invoice.customerSignatureDataUrl}
@@ -682,9 +703,9 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
                 />
               </div>
               <div className="min-w-0 text-xs">
-                <div className="font-semibold text-slate-800">Chữ ký nghiệm thu đã lưu</div>
+                <div className="font-semibold text-slate-800">Đã ký tay trên màn hình</div>
                 <div className="truncate text-[11px] text-slate-500">
-                  Hiển thị trực tiếp trên hóa đơn, PDF &amp; Bill K80
+                  Bấm xóa nếu muốn để khung trống in ra ký giấy
                 </div>
               </div>
             </div>
@@ -702,11 +723,16 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
         {showSignPad && (
           <div className="mt-3">
             <SignaturePad
-              label="Khách hàng ký xác nhận"
-              hint="Đưa điện thoại cho khách ký nghiệm thu trực tiếp bằng ngón tay"
+              label="Khách hàng ký trực tiếp (tùy chọn)"
+              hint="Chỉ dùng khi gặp trực tiếp muốn khách ký ngón tay trên màn hình"
               initialDataUrl={invoice.customerSignatureDataUrl}
               onSave={(url) => {
-                updateField('customerSignatureDataUrl', url);
+                onChange({
+                  ...invoice,
+                  showSignatureBlock: true,
+                  customerSignatureDataUrl: url,
+                  updatedAt: new Date().toISOString(),
+                });
                 setShowSignPad(false);
               }}
               onClear={() => updateField('customerSignatureDataUrl', '')}
