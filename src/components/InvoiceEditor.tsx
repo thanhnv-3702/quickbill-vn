@@ -46,12 +46,27 @@ const TEMPLATES: Array<{ id: InvoiceTemplateId; label: string; pro: boolean }> =
   { id: 'receipt', label: 'Bill in nhiệt K80', pro: true },
 ];
 
-const QUICK_NOTE_CHIPS = [
-  'Bảo hành 3 tháng',
-  'Bảo hành 6 tháng',
-  'Cọc 50% trước thi công',
-  'Thanh toán ngay sau nghiệm thu',
-] as const;
+const QUICK_NOTE_CHIPS: ReadonlyArray<{ text: string; group?: 'warranty' }> = [
+  { text: 'Bảo hành 3 tháng', group: 'warranty' },
+  { text: 'Bảo hành 6 tháng', group: 'warranty' },
+  { text: 'Cọc 50% trước thi công' },
+  { text: 'Thanh toán ngay sau nghiệm thu' },
+];
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function removePhraseFromNote(note: string, phrase: string): string {
+  const re = new RegExp(escapeRegExp(phrase), 'gi');
+  return note
+    .replace(re, '')
+    .replace(/\s*\.\s*\./g, '.')
+    .replace(/^\s*[.,;!]+\s*/g, '')
+    .replace(/\s*[.,;!]+\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
   invoice,
@@ -137,11 +152,26 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
     updateField('template', tpl.id);
   };
 
-  const appendQuickNote = (chip: string) => {
+  const toggleQuickNote = (chip: { text: string; group?: 'warranty' }) => {
     const current = invoice.note.trim();
-    if (current.toLowerCase().includes(chip.toLowerCase())) return;
-    const separator = current ? (/[.;!\n]$/.test(current) ? ' ' : '. ') : '';
-    updateField('note', `${current}${separator}${chip}`);
+    const isIncluded = current.toLowerCase().includes(chip.text.toLowerCase());
+
+    if (isIncluded) {
+      updateField('note', removePhraseFromNote(current, chip.text));
+      return;
+    }
+
+    let next = current;
+    if (chip.group) {
+      for (const other of QUICK_NOTE_CHIPS) {
+        if (other.group === chip.group && other.text !== chip.text) {
+          next = removePhraseFromNote(next, other.text);
+        }
+      }
+    }
+
+    const separator = next ? (/[.;!\n]$/.test(next) ? ' ' : '. ') : '';
+    updateField('note', `${next}${separator}${chip.text}`);
   };
 
   return (
@@ -610,20 +640,22 @@ export const InvoiceEditor: React.FC<InvoiceEditorProps> = ({
           />
           <div className="mt-2 flex flex-wrap gap-1.5">
             {QUICK_NOTE_CHIPS.map((chip) => {
-              const included = invoice.note.toLowerCase().includes(chip.toLowerCase());
+              const included = invoice.note.toLowerCase().includes(chip.text.toLowerCase());
               return (
                 <button
-                  key={chip}
+                  key={chip.text}
                   type="button"
-                  onClick={() => appendQuickNote(chip)}
+                  aria-pressed={included}
+                  onClick={() => toggleQuickNote(chip)}
+                  title={included ? 'Bấm để bỏ chọn' : 'Bấm để thêm vào ghi chú'}
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
                     included
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-700'
                   }`}
                 >
                   {included ? <Check className="h-3 w-3 shrink-0" /> : <Plus className="h-3 w-3 shrink-0" />}
-                  <span>{chip}</span>
+                  <span>{chip.text}</span>
                 </button>
               );
             })}

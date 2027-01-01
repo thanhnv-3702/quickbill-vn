@@ -158,15 +158,29 @@ try {
     await page.locator('.print-only-area').getByText('(Ký, ghi rõ họ tên)').first().waitFor({ state: 'visible' });
   });
 
-  // E2E-04: Warranty & Payment term chips
-  await testStep('E2E-04', 'Warranty & Payment term chips append cleanly without duplicates', async () => {
+  // E2E-04: Warranty & Payment term chips (toggle off + mutually exclusive 3m/6m warranty)
+  await testStep('E2E-04', 'Warranty chips toggle on/off cleanly and 3m/6m auto-replace each other', async () => {
+    const noteBox = page.locator('textarea[placeholder="Nhập ghi chú (tùy chọn)"]');
+
+    // Select 3 months -> then switch to 6 months -> 3 months must be removed automatically!
     await page.getByRole('button', { name: /Bảo hành 3 tháng/ }).click();
+    assert.ok((await noteBox.inputValue()).includes('Bảo hành 3 tháng'));
+
+    await page.getByRole('button', { name: /Bảo hành 6 tháng/ }).click();
+    const afterSwitch = await noteBox.inputValue();
+    assert.ok(afterSwitch.includes('Bảo hành 6 tháng'), '6 months should be added');
+    assert.equal(afterSwitch.includes('Bảo hành 3 tháng'), false, '3 months must be auto-removed when 6 months is selected');
+
+    // Add deposit chip, then toggle 6 months OFF -> only deposit remains
     await page.getByRole('button', { name: /Cọc 50% trước thi công/ }).click();
-    await page.getByRole('button', { name: /Bảo hành 3 tháng/ }).click();
-    const noteVal = await page.locator('textarea[placeholder="Nhập ghi chú (tùy chọn)"]').inputValue();
-    assert.ok(noteVal.includes('Bảo hành 3 tháng'));
-    assert.ok(noteVal.includes('Cọc 50% trước thi công'));
-    assert.equal(noteVal.split('Bảo hành 3 tháng').length - 1, 1);
+    await page.getByRole('button', { name: /Bảo hành 6 tháng/ }).click();
+    const afterUncheck = await noteBox.inputValue();
+    assert.equal(afterUncheck.includes('Bảo hành 6 tháng'), false, 'Clicking active chip must unselect it');
+    assert.equal(afterUncheck, 'Cọc 50% trước thi công');
+
+    // Toggle deposit OFF too -> note becomes empty cleanly
+    await page.getByRole('button', { name: /Cọc 50% trước thi công/ }).click();
+    assert.equal(await noteBox.inputValue(), '');
   });
 
   // E2E-05 & E2E-06: Fill clean blank invoice -> Save Quote -> Convert to Invoice -> Add item
