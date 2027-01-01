@@ -18,12 +18,15 @@ export interface FirebaseWebConfig {
 }
 
 export const FIREBASE_CONFIG: FirebaseWebConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? '',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? '',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '',
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? 'AIzaSyBU0jGPCmqQ17jmTYVWgUa_b5FF7dGDfFU',
+  authDomain:
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? 'quickbill-vn-cloud-3702.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? 'quickbill-vn-cloud-3702',
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? 'quickbill-vn-cloud-3702.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '1007270642196',
+  appId:
+    import.meta.env.VITE_FIREBASE_APP_ID ?? '1:1007270642196:web:831ce94cd616feb62b5d01',
 };
 
 export function isFirebaseConfigured(): boolean {

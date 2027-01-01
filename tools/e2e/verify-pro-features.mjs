@@ -340,8 +340,14 @@ try {
 
   // PRO-09 (NEW): Verify REAL IndexedDB Pro Vault + 21+ invoice persistence even if localStorage is cleared!
   await check('PRO-09', 'Kho lưu trữ dung lượng lớn Pro (IndexedDB): lưu phiếu vượt mốc 20 & sống sót khi xóa localStorage', async () => {
-    // Verify Pro Settings shows the large-storage banner
+    // Verify Pro Settings shows the large-storage banner AND active Google Cloud Sync sign-in button
     await page.waitForSelector('text=Kho lưu trữ dung lượng lớn (Pro) đang bật');
+    await page.getByRole('button', { name: 'Đăng nhập bằng Google' }).waitFor({ state: 'visible' });
+    assert.equal(
+      await page.locator('text=Đồng bộ Google đang chờ kết nối dự án đám mây').count(),
+      0,
+      'Cloud Sync must be configured and show Đăng nhập bằng Google',
+    );
 
     // Seed 20 invoices in Pro and save a 21st invoice through UI -> verify IndexedDB stores all 21
     await page.locator('nav button', { hasText: 'Tạo phiếu' }).click();

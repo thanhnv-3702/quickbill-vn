@@ -1,6 +1,21 @@
 {
   "firestore": {
     "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
+    "indexes": "firestore.indexes.json",
+    "database": "(default)",
+    "location": "asia-southeast1"
+  },
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "QuickBill VN",
+        "supportEmail": "techja.dev@gmail.com",
+        "authorizedRedirectUris": [
+          "https://quickbill-vn-cloud-3702.firebaseapp.com/__/auth/handler",
+          "https://thanhnv-3702.github.io/quickbill-vn/",
+          "http://localhost:5173"
+        ]
+      }
+    }
   }
 }
