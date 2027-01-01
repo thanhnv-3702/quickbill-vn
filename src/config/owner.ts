@@ -37,6 +37,7 @@ export const OWNER_CONFIG = {
 
   /** Giới hạn bản Miễn phí để thúc đẩy nâng cấp Pro tự nhiên */
   freeLimits: {
+    maxSavedInvoices: 20,
     maxSavedProducts: 5,
     maxSavedCustomers: 5,
   },

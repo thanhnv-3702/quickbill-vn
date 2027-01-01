@@ -14,6 +14,7 @@ import {
   Trash2,
   Undo2,
 } from 'lucide-react';
+import { OWNER_CONFIG } from '../config/owner';
 import type { DocumentType, InvoiceRecord, PaymentStatus } from '../types/invoice';
 import { calculateHistoryKpis, calculateInvoiceTotals, formatVnd } from '../lib/money';
 import { exportInvoicesCsv } from '../lib/storage';
@@ -191,11 +192,25 @@ export function HistoryTab({
             </span>
           </div>
           <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
-            {kpis.totalCount}
+            {isPro ? kpis.totalCount : `${kpis.totalCount}/${OWNER_CONFIG.freeLimits.maxSavedInvoices}`}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Lưu riêng tư ngay trên máy của bạn
-          </p>
+          {isPro ? (
+            <p className="mt-1 text-xs font-medium text-emerald-700">
+              Kho lưu trữ dung lượng lớn · Không giới hạn
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenUpgrade(
+                  `Bản miễn phí lưu tối đa ${OWNER_CONFIG.freeLimits.maxSavedInvoices} phiếu. Nâng cấp Pro để mở khóa kho lưu trữ dung lượng lớn không giới hạn!`,
+                )
+              }
+              className="mt-1 text-left text-xs text-slate-500 underline-offset-2 hover:text-emerald-700 hover:underline"
+            >
+              Miễn phí tối đa {OWNER_CONFIG.freeLimits.maxSavedInvoices} phiếu · Lên Pro không giới hạn
+            </button>
+          )}
         </div>
       </div>
 

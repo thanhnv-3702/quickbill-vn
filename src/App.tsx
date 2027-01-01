@@ -37,17 +37,24 @@ import {
 import { verifyLicenseKey } from './lib/license';
 import {
   createSampleInvoice,
+  exportAllDataJson,
   importAllDataJson,
   loadActiveLicense,
   loadCustomers,
   loadInvoices,
   loadProducts,
+  loadProVaultData,
   loadShopProfile,
   saveActiveLicense,
   saveCustomers,
   saveInvoices,
   saveProducts,
+  saveProVaultCustomers,
+  saveProVaultInvoices,
+  saveProVaultProducts,
+  saveProVaultShop,
   saveShopProfile,
+  syncAllToProVault,
 } from './lib/storage';
 import type {
   ActiveLicense,
@@ -123,6 +130,49 @@ export const App: React.FC = () => {
     return verifyLicenseKey(activeLicense.key).valid;
   }, [activeLicense, whiteLabel.forcePro]);
 
+  // Hydrate or migrate Pro Vault (IndexedDB) when Pro is active
+  const hydratedVaultRef = useRef(false);
+  useEffect(() => {
+    if (!isPro) {
+      hydratedVaultRef.current = false;
+      return;
+    }
+    let cancelled = false;
+    void loadProVaultData().then((vault) => {
+      if (cancelled) return;
+      hydratedVaultRef.current = true;
+      if (vault) {
+        if (vault.shop) setRawShop(vault.shop);
+        if (vault.invoices) {
+          setInvoices(vault.invoices);
+          if (vault.invoices.length > 0) {
+            setCurrentInvoice((prev) => {
+              const stillEmpty =
+                prev.customer.name === '' &&
+                prev.items.length === 1 &&
+                prev.items[0].name === '' &&
+                prev.items[0].unitPrice === 0;
+              return stillEmpty ? vault.invoices![0] : prev;
+            });
+          }
+        }
+        if (vault.products) setProducts(vault.products);
+        if (vault.customers) setCustomers(vault.customers);
+      } else {
+        // First time upgrading to Pro -> seamlessly migrate existing local data into IndexedDB vault
+        void syncAllToProVault({
+          shop: rawShop,
+          invoices,
+          products,
+          customers,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPro]);
+
   const showToast = (message: string) => {
     setToast(message);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -148,19 +198,36 @@ export const App: React.FC = () => {
     };
     setRawShop(guarded);
     saveShopProfile(guarded);
+    if (isPro) {
+      void saveProVaultShop(guarded);
+    }
   };
 
   const handleSaveProducts = (next: SavedProduct[]) => {
     setProducts(next);
     saveProducts(next);
+    if (isPro) {
+      void saveProVaultProducts(next);
+    }
   };
 
   const handleSaveCustomers = (next: SavedCustomer[]) => {
     setCustomers(next);
     saveCustomers(next);
+    if (isPro) {
+      void saveProVaultCustomers(next);
+    }
   };
 
   const handleSaveInvoice = () => {
+    const existsInHistory = invoices.some((i) => i.id === currentInvoice.id);
+    if (!isPro && !existsInHistory && invoices.length >= OWNER_CONFIG.freeLimits.maxSavedInvoices) {
+      openUpgrade(
+        `Bản miễn phí lưu tối đa ${OWNER_CONFIG.freeLimits.maxSavedInvoices} phiếu trong Lịch sử. Nâng cấp Pro (99.000đ trọn đời) để mở khóa kho lưu trữ dung lượng lớn không giới hạn!`,
+      );
+      return;
+    }
+
     const stamped: InvoiceRecord = {
       ...currentInvoice,
       updatedAt: new Date().toISOString(),
@@ -171,6 +238,9 @@ export const App: React.FC = () => {
       const next =
         idx >= 0 ? [stamped, ...prev.filter((i) => i.id !== stamped.id)] : [stamped, ...prev];
       saveInvoices(next);
+      if (isPro) {
+        void saveProVaultInvoices(next);
+      }
       return next;
     });
     showToast(`Đã lưu phiếu ${stamped.code} vào Lịch sử`);
@@ -273,6 +343,9 @@ export const App: React.FC = () => {
         inv.id === id ? { ...inv, status, updatedAt: new Date().toISOString() } : inv,
       );
       saveInvoices(next);
+      if (isPro) {
+        void saveProVaultInvoices(next);
+      }
       return next;
     });
     if (currentInvoice.id === id) {
@@ -285,6 +358,9 @@ export const App: React.FC = () => {
     setInvoices((prev) => {
       const next = prev.filter((inv) => inv.id !== id);
       saveInvoices(next);
+      if (isPro) {
+        void saveProVaultInvoices(next);
+      }
       return next;
     });
     showToast('Đã xóa phiếu khỏi lịch sử');
@@ -296,11 +372,22 @@ export const App: React.FC = () => {
     setInvoices(restored.invoices);
     setProducts(restored.products);
     setCustomers(restored.customers);
+    if (isPro) {
+      void syncAllToProVault(restored);
+    }
     if (restored.invoices.length > 0) {
       setCurrentInvoice(restored.invoices[0]);
     }
     showToast(`Đã khôi phục ${restored.invoices.length} hóa đơn & dữ liệu cửa hàng`);
   };
+
+  const handleExportBackupSnapshot = () =>
+    exportAllDataJson({
+      shop: rawShop,
+      invoices,
+      products,
+      customers,
+    });
 
   const ensurePreviewReady = async (): Promise<HTMLDivElement | null> => {
     const el = previewRef.current;
@@ -487,7 +574,13 @@ export const App: React.FC = () => {
   const handleActivateLicense = (lic: ActiveLicense) => {
     setActiveLicense(lic);
     saveActiveLicense(lic);
-    showToast(`Kích hoạt QuickBill Pro thành công cho ${lic.payload.customer}!`);
+    void syncAllToProVault({
+      shop: rawShop,
+      invoices,
+      products,
+      customers,
+    });
+    showToast(`Kích hoạt QuickBill Pro thành công cho ${lic.payload.customer}! Đã bật kho lưu trữ dung lượng lớn.`);
   };
 
   const handleDeactivateLicense = () => {
@@ -903,9 +996,11 @@ export const App: React.FC = () => {
           <ShopSettingsTab
             shop={shop}
             isPro={isPro}
+            invoiceCount={invoices.length}
             lockBankAccount={whiteLabel.lockBankAccount}
             lockShopProfile={whiteLabel.lockShopProfile}
             onSaveShop={handleSaveShop}
+            onExportBackup={handleExportBackupSnapshot}
             onImportBackup={handleImportBackup}
             onOpenUpgrade={openUpgrade}
           />

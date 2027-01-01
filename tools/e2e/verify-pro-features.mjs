@@ -338,8 +338,52 @@ try {
     return 'Khóa cứng đủ 3 trường (Ngân hàng, STK, Chủ TK) & mở lại sạch';
   });
 
-  // PRO-09: Deactivate Pro -> verify clean downgrade back to Free
-  await check('PRO-09', 'Gỡ bản quyền Pro -> Tự động khóa lại mẫu Pro, ẩn Logo/Chữ ký shop & bật lại watermark', async () => {
+  // PRO-09 (NEW): Verify REAL IndexedDB Pro Vault + 21+ invoice persistence even if localStorage is cleared!
+  await check('PRO-09', 'Kho lưu trữ dung lượng lớn Pro (IndexedDB): lưu phiếu vượt mốc 20 & sống sót khi xóa localStorage', async () => {
+    // Verify Pro Settings shows the large-storage banner
+    await page.waitForSelector('text=Kho lưu trữ dung lượng lớn (Pro) đang bật');
+
+    // Seed 20 invoices in Pro and save a 21st invoice through UI -> verify IndexedDB stores all 21
+    await page.locator('nav button', { hasText: 'Tạo phiếu' }).click();
+    for (let i = 1; i <= 20; i++) {
+      await page.getByRole('button', { name: 'Tạo phiếu mới' }).click();
+      await page.locator('input[placeholder="Nhập tên khách hàng hoặc công ty"]').fill(`Khách IDB #${i}`);
+      await page.getByRole('button', { name: 'Lưu hóa đơn' }).click();
+    }
+
+    // Verify directly inside Chrome's IndexedDB `quickbill_pro_vault_v1` that >= 21 invoices are stored!
+    const idbCount = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const req = indexedDB.open('quickbill_pro_vault_v1', 1);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction('records', 'readonly');
+            const getReq = tx.objectStore('records').get('qb_invoices_v1');
+            getReq.onsuccess = () => {
+              const list = getReq.result;
+              db.close();
+              resolve(Array.isArray(list) ? list.length : 0);
+            };
+            getReq.onerror = () => reject(getReq.error);
+          };
+          req.onerror = () => reject(req.error);
+        }),
+    );
+    assert.ok(idbCount >= 21, `Expected >= 21 invoices in IndexedDB, got ${idbCount}`);
+
+    // Wipe localStorage invoices ONLY (keep license) -> reload -> Pro MUST restore all 21 invoices from IndexedDB!
+    await page.evaluate(() => localStorage.removeItem('qb_invoices_v1'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('nav button', { hasText: 'Lịch sử' }).click();
+    await page.waitForSelector('text=Kho lưu trữ dung lượng lớn · Không giới hạn');
+    await page.waitForSelector('text=Khách IDB #20');
+
+    return `Xác nhận ${idbCount} phiếu lưu thật trong IndexedDB, xóa localStorage tải lại vẫn còn nguyên`;
+  });
+
+  // PRO-10: Deactivate Pro -> verify clean downgrade back to Free + 20-invoice limit enforced
+  await check('PRO-10', 'Gỡ bản quyền Pro -> Tự động khóa lại mẫu Pro, ẩn Logo/Chữ ký shop & khóa mốc 20 phiếu Free', async () => {
     await page.getByRole('button', { name: 'Bản quyền Pro' }).click();
     await page.getByRole('button', { name: 'Gỡ mã bản quyền trên máy này' }).click();
     await page.getByRole('button', { name: 'Xác nhận gỡ' }).click();
@@ -351,6 +395,12 @@ try {
     assert.equal(await page.locator('.print-only-area img[alt="Logo"]').count(), 0, 'Logo must hide when downgraded to Free');
     assert.equal(await page.locator('.print-only-area img[alt="Chữ ký"]').count(), 0, 'Shop signature must hide when downgraded to Free');
 
+    // Trying to save a NEW invoice while Free & already >= 20 invoices must trigger Upgrade Modal!
+    await page.getByRole('button', { name: 'Tạo phiếu mới' }).click();
+    await page.getByRole('button', { name: 'Lưu hóa đơn' }).click();
+    await page.waitForSelector('text=Bản miễn phí lưu tối đa 20 phiếu trong Lịch sử');
+    await page.getByLabel('Đóng hộp thoại').click();
+
     // Trying to select Hiện đại again must open Upgrade Modal
     await page.getByRole('button', { name: 'Hiện đại' }).click();
     await page.waitForSelector('text=Nâng cấp Pro — Xuất hóa đơn chuyên nghiệp không giới hạn');
@@ -358,7 +408,7 @@ try {
 
     assert.equal(consoleErrors.length, 0, `Console errors: ${consoleErrors.join('; ')}`);
     assert.equal(pageErrors.length, 0, `Page errors: ${pageErrors.join('; ')}`);
-    return 'Gỡ Pro sạch sẽ, tự khóa mẫu/logo/chữ ký shop, 0 lỗi console';
+    return 'Gỡ Pro sạch sẽ, tự khóa mẫu/logo/chữ ký shop & chặn lưu phiếu thứ 21 ở bản Free';
   });
 
   console.log(`\n🎉 ALL ${report.length}/${report.length} PRO FEATURE AUDITS PASSED WITH 0 ERRORS!`);

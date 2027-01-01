@@ -5,6 +5,7 @@ import type {
   SavedProduct,
   ShopProfile,
 } from '../types/invoice';
+import { idbGet, idbSet } from './idbStorage';
 import { calculateInvoiceTotals } from './money';
 
 const KEYS = {
@@ -159,15 +160,65 @@ export function saveActiveLicense(license: ActiveLicense | null): void {
   }
 }
 
-export function exportAllDataJson(): string {
+export interface PersistedAppData {
+  shop: ShopProfile;
+  invoices: InvoiceRecord[];
+  products: SavedProduct[];
+  customers: SavedCustomer[];
+}
+
+export async function loadProVaultData(): Promise<Partial<PersistedAppData> | null> {
+  const [shop, invoices, products, customers] = await Promise.all([
+    idbGet<ShopProfile>(KEYS.shop),
+    idbGet<InvoiceRecord[]>(KEYS.invoices),
+    idbGet<SavedProduct[]>(KEYS.products),
+    idbGet<SavedCustomer[]>(KEYS.customers),
+  ]);
+  if (!shop && !invoices && !products && !customers) {
+    return null;
+  }
+  return {
+    ...(shop ? { shop: { ...DEFAULT_SHOP_PROFILE, ...shop } } : {}),
+    ...(Array.isArray(invoices) ? { invoices } : {}),
+    ...(Array.isArray(products) ? { products } : {}),
+    ...(Array.isArray(customers) ? { customers } : {}),
+  };
+}
+
+export async function saveProVaultShop(shop: ShopProfile): Promise<void> {
+  await idbSet(KEYS.shop, shop);
+}
+
+export async function saveProVaultInvoices(invoices: InvoiceRecord[]): Promise<void> {
+  await idbSet(KEYS.invoices, invoices);
+}
+
+export async function saveProVaultProducts(products: SavedProduct[]): Promise<void> {
+  await idbSet(KEYS.products, products);
+}
+
+export async function saveProVaultCustomers(customers: SavedCustomer[]): Promise<void> {
+  await idbSet(KEYS.customers, customers);
+}
+
+export async function syncAllToProVault(data: PersistedAppData): Promise<void> {
+  await Promise.all([
+    idbSet(KEYS.shop, data.shop),
+    idbSet(KEYS.invoices, data.invoices),
+    idbSet(KEYS.products, data.products),
+    idbSet(KEYS.customers, data.customers),
+  ]);
+}
+
+export function exportAllDataJson(snapshot?: PersistedAppData): string {
   return JSON.stringify(
     {
       version: 1,
       exportedAt: new Date().toISOString(),
-      shop: loadShopProfile(),
-      invoices: loadInvoices(),
-      products: loadProducts(),
-      customers: loadCustomers(),
+      shop: snapshot?.shop ?? loadShopProfile(),
+      invoices: snapshot?.invoices ?? loadInvoices(),
+      products: snapshot?.products ?? loadProducts(),
+      customers: snapshot?.customers ?? loadCustomers(),
     },
     null,
     2,

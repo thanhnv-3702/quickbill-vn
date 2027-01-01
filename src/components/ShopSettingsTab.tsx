@@ -14,7 +14,9 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { OWNER_CONFIG } from '../config/owner';
 import { findBankByBin } from '../data/banks';
+import { getVaultStorageEstimate } from '../lib/idbStorage';
 import { exportAllDataJson } from '../lib/storage';
 import { triggerTextDownload } from '../lib/exportInvoice';
 import { renderVietQrDataUrl } from '../lib/vietqr';
@@ -25,9 +27,11 @@ import { SignaturePad } from './SignaturePad';
 export interface ShopSettingsTabProps {
   shop: ShopProfile;
   isPro: boolean;
+  invoiceCount?: number;
   lockBankAccount?: boolean;
   lockShopProfile?: boolean;
   onSaveShop: (next: ShopProfile) => void;
+  onExportBackup?: () => string;
   onImportBackup: (json: string) => void;
   onOpenUpgrade: (reason?: string) => void;
 }
@@ -46,9 +50,11 @@ function normalizeVietnameseUpper(input: string): string {
 export function ShopSettingsTab({
   shop,
   isPro,
+  invoiceCount = 0,
   lockBankAccount = false,
   lockShopProfile = false,
   onSaveShop,
+  onExportBackup,
   onImportBackup,
   onOpenUpgrade,
 }: ShopSettingsTabProps) {
@@ -62,6 +68,20 @@ export function ShopSettingsTab({
   );
   const [qrPreviewUrl, setQrPreviewUrl] = useState('');
   const [showSignaturePad, setShowSignaturePad] = useState(false);
+  const [storageEstimate, setStorageEstimate] = useState<{ usedMb: number; quotaMb: number } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if (!isPro) return;
+    let active = true;
+    void getVaultStorageEstimate().then((est) => {
+      if (active) setStorageEstimate(est);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isPro, invoiceCount]);
 
   useEffect(() => {
     let active = true;
@@ -186,12 +206,12 @@ export function ShopSettingsTab({
 
   const handleExportBackup = () => {
     setBackupMessage(null);
-    const json = exportAllDataJson();
+    const json = onExportBackup ? onExportBackup() : exportAllDataJson();
     const today = new Date().toISOString().slice(0, 10);
     triggerTextDownload(json, `quickbill-backup-${today}.json`, 'application/json;charset=utf-8;');
     setBackupMessage({
       type: 'success',
-      text: 'Đã tải xuống tệp sao lưu toàn bộ dữ liệu (Shop, Hóa đơn, Sản phẩm, Khách hàng).',
+      text: 'Đã tải xuống tệp sao lưu toàn bộ dữ liệu (Cửa hàng, Hóa đơn, Sản phẩm, Khách hàng).',
     });
   };
 
@@ -702,12 +722,48 @@ export function ShopSettingsTab({
             <Database className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-base font-bold text-slate-900">Sao lưu &amp; Khôi phục dữ liệu</h2>
+            <h2 className="text-base font-bold text-slate-900">Kho lưu trữ &amp; Sao lưu dữ liệu</h2>
             <p className="text-xs text-slate-500">
               Lưu lại toàn bộ hóa đơn, danh mục và thông tin cửa hàng về máy để phòng mất dữ liệu hoặc chuyển sang máy khác.
             </p>
           </div>
         </div>
+
+        {/* Storage Tier Status Banner */}
+        {isPro ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>
+                <strong>Kho lưu trữ dung lượng lớn (Pro) đang bật</strong> — lưu không giới hạn hàng
+                nghìn hóa đơn, logo &amp; chữ ký ngay trên máy.
+              </span>
+            </div>
+            {storageEstimate && storageEstimate.quotaMb > 0 && (
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                Đang dùng {storageEstimate.usedMb} MB
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+            <span>
+              <strong>Bộ nhớ cơ bản ({invoiceCount}/{OWNER_CONFIG.freeLimits.maxSavedInvoices} phiếu)</strong> — Nâng cấp Pro để mở rộng lưu trữ không giới hạn hàng GB ngay trên máy.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenUpgrade(
+                  `Bản miễn phí chỉ lưu tối đa ${OWNER_CONFIG.freeLimits.maxSavedInvoices} hóa đơn. Nâng cấp Pro để mở khóa kho lưu trữ dung lượng lớn không giới hạn!`,
+                )
+              }
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
+            >
+              <Crown className="h-3 w-3 text-amber-300" />
+              <span>Mở không giới hạn</span>
+            </button>
+          </div>
+        )}
 
         <input
           ref={backupInputRef}
