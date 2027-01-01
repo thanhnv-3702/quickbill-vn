@@ -41,6 +41,7 @@ const UPGRADE_MEMO = 'NANG CAP QUICKBILL PRO';
 const PRO_FEATURES: { label: string; free: string; pro: string }[] = [
   { label: 'Xóa chữ quảng cáo cuối phiếu', free: 'Có dòng quảng cáo', pro: 'Sạch đẹp 100%' },
   { label: 'Lưu trữ lịch sử dung lượng lớn', free: `Tối đa ${OWNER_CONFIG.freeLimits.maxSavedInvoices} phiếu`, pro: 'Không giới hạn' },
+  { label: 'Đồng bộ đám mây Điện thoại ↔ Máy tính', free: 'Không hỗ trợ', pro: 'Đăng nhập Google' },
   { label: 'Gắn Logo & Chữ ký cửa hàng', free: 'Không hỗ trợ', pro: 'Hỗ trợ đầy đủ' },
   { label: 'Mẫu hóa đơn (gồm Bill K80)', free: 'Mẫu cơ bản', pro: 'Đủ 4 mẫu cao cấp' },
   { label: 'Danh mục Sản phẩm & Khách hàng', free: `Tối đa ${OWNER_CONFIG.freeLimits.maxSavedProducts} mục`, pro: 'Không giới hạn' },

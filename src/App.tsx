@@ -25,8 +25,19 @@ import { InvoiceEditor } from './components/InvoiceEditor';
 import { InvoicePreview } from './components/InvoicePreview';
 import { ShopSettingsTab } from './components/ShopSettingsTab';
 import { UpgradeModal } from './components/UpgradeModal';
+import { isFirebaseConfigured } from './config/firebase';
 import { OWNER_CONFIG } from './config/owner';
 import { applyWhiteLabelShop, getEffectiveWhiteLabel } from './config/whiteLabel';
+import {
+  mergeCatalogById,
+  mergeInvoicesById,
+  pullDataFromCloud,
+  pushDataToCloud,
+  signInWithGoogleCloud,
+  signOutCloud,
+  subscribeCloudAuth,
+  type CloudUser,
+} from './lib/cloudSync';
 import {
   copyInvoiceImageToClipboard,
   downloadInvoicePdf,
@@ -121,8 +132,18 @@ export const App: React.FC = () => {
   const [busyExport, setBusyExport] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
+  const cloudConfigured = isFirebaseConfigured();
+  const [cloudUser, setCloudUser] = useState<CloudUser | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudLastSyncedAt, setCloudLastSyncedAt] = useState<string | null>(null);
+  const [cloudStatusMessage, setCloudStatusMessage] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
   const previewRef = useRef<HTMLDivElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const autoSyncTimerRef = useRef<number | null>(null);
 
   const isPro = useMemo(() => {
     if (whiteLabel.forcePro) return true;
@@ -182,8 +203,161 @@ export const App: React.FC = () => {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!cloudConfigured) return;
+    return subscribeCloudAuth((user) => setCloudUser(user));
+  }, [cloudConfigured]);
+
+  const formatSyncClock = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  };
+
+  const handleCloudPush = async (silent = false) => {
+    if (!cloudUser || !isPro) return;
+    if (!silent) {
+      setCloudBusy(true);
+      setCloudStatusMessage(null);
+    }
+    try {
+      const res = await pushDataToCloud(
+        cloudUser.uid,
+        { shop: rawShop, invoices, products, customers },
+        activeLicense?.key ?? '',
+      );
+      setCloudLastSyncedAt(formatSyncClock(res.updatedAt));
+      if (!silent) {
+        setCloudStatusMessage({
+          type: 'success',
+          text: `Đã đồng bộ thành công ${res.invoiceCount} phiếu (${res.monthCount} tháng) lên đám mây.`,
+        });
+        showToast('Đã đồng bộ dữ liệu lên đám mây!');
+      }
+    } catch {
+      if (!silent) {
+        setCloudStatusMessage({
+          type: 'error',
+          text: 'Chưa thể đồng bộ lúc này. Vui lòng kiểm tra kết nối mạng và thử lại.',
+        });
+      }
+    } finally {
+      if (!silent) setCloudBusy(false);
+    }
+  };
+
+  const handleCloudPull = async (targetUser: CloudUser | null = cloudUser) => {
+    if (!targetUser) return;
+    setCloudBusy(true);
+    setCloudStatusMessage(null);
+    try {
+      const remote = await pullDataFromCloud(targetUser.uid);
+      if (!remote) {
+        setCloudStatusMessage({
+          type: 'success',
+          text: 'Tài khoản Google này chưa có bản sao lưu trên đám mây. Bấm "Đồng bộ lên mây" để tạo bản đầu tiên.',
+        });
+        return;
+      }
+
+      const mergedInvoices = mergeInvoicesById(invoices, remote.invoices);
+      const mergedProducts = mergeCatalogById(products, remote.products);
+      const mergedCustomers = mergeCatalogById(customers, remote.customers);
+      const mergedShop: ShopProfile = remote.shop?.name ? remote.shop : rawShop;
+
+      setRawShop(mergedShop);
+      setInvoices(mergedInvoices);
+      setProducts(mergedProducts);
+      setCustomers(mergedCustomers);
+      saveShopProfile(mergedShop);
+      saveInvoices(mergedInvoices);
+      saveProducts(mergedProducts);
+      saveCustomers(mergedCustomers);
+      void syncAllToProVault({
+        shop: mergedShop,
+        invoices: mergedInvoices,
+        products: mergedProducts,
+        customers: mergedCustomers,
+      });
+
+      if (remote.licenseKey && !activeLicense) {
+        const check = verifyLicenseKey(remote.licenseKey);
+        if (check.valid && check.payload) {
+          const restoredLic: ActiveLicense = {
+            key: remote.licenseKey,
+            payload: check.payload,
+            activatedAt: new Date().toISOString(),
+          };
+          setActiveLicense(restoredLic);
+          saveActiveLicense(restoredLic);
+        }
+      }
+
+      setCloudLastSyncedAt(formatSyncClock(remote.updatedAt));
+      setCloudStatusMessage({
+        type: 'success',
+        text: `Đã tải & gộp an toàn ${mergedInvoices.length} hóa đơn từ tài khoản Google.`,
+      });
+      showToast(`Đã đồng bộ ${mergedInvoices.length} hóa đơn từ đám mây!`);
+    } catch {
+      setCloudStatusMessage({
+        type: 'error',
+        text: 'Không thể tải dữ liệu từ đám mây. Vui lòng thử lại sau.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudSignIn = async () => {
+    if (!isPro) {
+      openUpgrade('Đăng nhập Google để đồng bộ dữ liệu nhiều thiết bị là tính năng gói Pro.');
+      return;
+    }
+    setCloudBusy(true);
+    setCloudStatusMessage(null);
+    try {
+      const user = await signInWithGoogleCloud();
+      setCloudUser(user);
+      await handleCloudPull(user);
+    } catch {
+      setCloudStatusMessage({
+        type: 'error',
+        text: 'Đăng nhập Google chưa hoàn tất. Vui lòng cho phép cửa sổ bật lên và thử lại.',
+      });
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleCloudSignOut = async () => {
+    setCloudBusy(true);
+    try {
+      await signOutCloud();
+      setCloudUser(null);
+      setCloudLastSyncedAt(null);
+      setCloudStatusMessage(null);
+      showToast('Đã đăng xuất tài khoản đồng bộ Google.');
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  // Light debounced background cloud auto-sync when signed-in Pro user updates data
+  useEffect(() => {
+    if (!isPro || !cloudUser || !cloudConfigured) return;
+    if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
+    autoSyncTimerRef.current = window.setTimeout(() => {
+      void handleCloudPush(true);
+    }, 2500);
+    return () => {
+      if (autoSyncTimerRef.current) window.clearTimeout(autoSyncTimerRef.current);
+    };
+  }, [isPro, cloudUser, cloudConfigured, invoices, rawShop, products, customers]);
 
   const openUpgrade = (reason?: string) => {
     if (whiteLabel.hideUpgradePrompts) return;
@@ -999,6 +1173,15 @@ export const App: React.FC = () => {
             invoiceCount={invoices.length}
             lockBankAccount={whiteLabel.lockBankAccount}
             lockShopProfile={whiteLabel.lockShopProfile}
+            cloudConfigured={cloudConfigured}
+            cloudUser={cloudUser}
+            cloudBusy={cloudBusy}
+            cloudLastSyncedAt={cloudLastSyncedAt}
+            cloudStatusMessage={cloudStatusMessage}
+            onCloudSignIn={handleCloudSignIn}
+            onCloudSignOut={handleCloudSignOut}
+            onCloudPush={() => void handleCloudPush(false)}
+            onCloudPull={() => void handleCloudPull()}
             onSaveShop={handleSaveShop}
             onExportBackup={handleExportBackupSnapshot}
             onImportBackup={handleImportBackup}

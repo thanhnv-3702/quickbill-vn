@@ -2,11 +2,15 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Crown,
   Database,
   Download,
   ImagePlus,
   Landmark,
+  LogOut,
   PenTool,
   QrCode,
   ShieldCheck,
@@ -16,6 +20,7 @@ import {
 } from 'lucide-react';
 import { OWNER_CONFIG } from '../config/owner';
 import { findBankByBin } from '../data/banks';
+import type { CloudUser } from '../lib/cloudSync';
 import { getVaultStorageEstimate } from '../lib/idbStorage';
 import { exportAllDataJson } from '../lib/storage';
 import { triggerTextDownload } from '../lib/exportInvoice';
@@ -30,6 +35,15 @@ export interface ShopSettingsTabProps {
   invoiceCount?: number;
   lockBankAccount?: boolean;
   lockShopProfile?: boolean;
+  cloudConfigured?: boolean;
+  cloudUser?: CloudUser | null;
+  cloudBusy?: boolean;
+  cloudLastSyncedAt?: string | null;
+  cloudStatusMessage?: { type: 'success' | 'error'; text: string } | null;
+  onCloudSignIn?: () => void;
+  onCloudSignOut?: () => void;
+  onCloudPush?: () => void;
+  onCloudPull?: () => void;
   onSaveShop: (next: ShopProfile) => void;
   onExportBackup?: () => string;
   onImportBackup: (json: string) => void;
@@ -53,6 +67,15 @@ export function ShopSettingsTab({
   invoiceCount = 0,
   lockBankAccount = false,
   lockShopProfile = false,
+  cloudConfigured = false,
+  cloudUser = null,
+  cloudBusy = false,
+  cloudLastSyncedAt = null,
+  cloudStatusMessage = null,
+  onCloudSignIn,
+  onCloudSignOut,
+  onCloudPush,
+  onCloudPull,
   onSaveShop,
   onExportBackup,
   onImportBackup,
@@ -715,7 +738,151 @@ export function ShopSettingsTab({
         )}
       </section>
 
-      {/* Section 4: Data Backup & Restore */}
+      {/* Section 4: Pro Cloud Sync (Google Sign-In) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+              <Cloud className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Đồng bộ giữa Điện thoại &amp; Máy tính
+              </h2>
+              <p className="text-xs text-slate-500">
+                Đăng nhập Google để sao lưu &amp; đồng bộ hóa đơn, danh mục an toàn trên nhiều thiết bị.
+              </p>
+            </div>
+          </div>
+          {!isPro && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenUpgrade(
+                  'Đăng nhập Google để đồng bộ hóa đơn & danh mục giữa điện thoại và máy tính là tính năng gói Pro.',
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-300 hover:bg-amber-100"
+            >
+              <Crown className="h-3.5 w-3.5 text-amber-600" />
+              <span>Tính năng Pro</span>
+            </button>
+          )}
+        </div>
+
+        {!isPro ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-700">
+            <span>
+              Đổi điện thoại hay dùng song song máy tính &amp; điện thoại không sợ mất hóa đơn hay danh bạ khách quen.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onOpenUpgrade(
+                  'Đăng nhập Google để đồng bộ đám mây giữa Điện thoại & Máy tính là tính năng của gói Pro (99.000đ trọn đời).',
+                )
+              }
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+            >
+              <Crown className="h-3.5 w-3.5 text-amber-400" />
+              <span>Mở khóa Đồng bộ (Pro)</span>
+            </button>
+          </div>
+        ) : !cloudConfigured ? (
+          <div className="rounded-xl border border-dashed border-sky-200 bg-sky-50/60 px-4 py-3 text-xs leading-relaxed text-sky-900">
+            <p className="font-bold">Đồng bộ Google đang chờ kết nối dự án đám mây</p>
+            <p className="mt-1 text-sky-800">
+              Dữ liệu Pro hiện vẫn đang được lưu an toàn không giới hạn ngay trên máy bạn. Sau khi gắn cấu hình đăng nhập Google cá nhân, bạn có thể đồng bộ 1 chạm giữa điện thoại và máy tính tại đây.
+            </p>
+          </div>
+        ) : !cloudUser ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5">
+            <div className="text-xs text-slate-600">
+              <p className="font-semibold text-slate-800">Chưa đăng nhập tài khoản đồng bộ</p>
+              <p className="mt-0.5">Chỉ tài khoản Google của bạn mới có quyền xem và khôi phục dữ liệu.</p>
+            </div>
+            <button
+              type="button"
+              disabled={cloudBusy}
+              onClick={onCloudSignIn}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 shadow-xs transition hover:border-emerald-400 hover:bg-emerald-50/40 disabled:opacity-50 sm:text-sm"
+            >
+              <Cloud className="h-4 w-4 text-sky-600" />
+              <span>{cloudBusy ? 'Đang kết nối...' : 'Đăng nhập bằng Google'}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                {cloudUser.photoURL ? (
+                  <img
+                    src={cloudUser.photoURL}
+                    alt={cloudUser.displayName}
+                    className="h-9 w-9 shrink-0 rounded-full border border-emerald-200 object-cover"
+                  />
+                ) : (
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+                    {cloudUser.displayName.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900">{cloudUser.displayName}</p>
+                  <p className="truncate text-xs text-slate-600">
+                    {cloudUser.email}
+                    {cloudLastSyncedAt ? ` · Đồng bộ lúc ${cloudLastSyncedAt}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={onCloudSignOut}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center">
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={onCloudPush}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 sm:px-4 sm:text-sm"
+              >
+                <CloudUpload className="h-4 w-4 shrink-0" />
+                <span>{cloudBusy ? 'Đang đồng bộ...' : 'Đồng bộ lên mây'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={onCloudPull}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:px-4 sm:text-sm"
+              >
+                <CloudDownload className="h-4 w-4 shrink-0" />
+                <span>Tải dữ liệu về máy</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {cloudStatusMessage && (
+          <p
+            className={`mt-3 rounded-xl px-3.5 py-2 text-xs font-medium ${
+              cloudStatusMessage.type === 'success'
+                ? 'bg-emerald-50 text-emerald-700'
+                : 'bg-rose-50 text-rose-700'
+            }`}
+          >
+            {cloudStatusMessage.text}
+          </p>
+        )}
+      </section>
+
+      {/* Section 5: Data Backup & Restore */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
         <div className="mb-4 flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">

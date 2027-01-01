@@ -12,9 +12,11 @@
     "license:keygen": "node tools/license-cli/keygen.mjs",
     "license:create": "node tools/license-cli/issue.mjs",
     "whitelabel:setup": "node tools/whitelabel/setup-client.mjs",
+    "cloud:connect": "node tools/firebase/connect-cloud.mjs",
     "test:e2e": "node tools/e2e/verify-all-features.mjs"
   },
   "dependencies": {
+    "firebase": "^13.5.1",
     "html-to-image": "^2.3.99",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.97.0",
